@@ -1,13 +1,19 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+
+// importa o buscador de rotas
+import { BrowserRouter } from 'react-router-dom' 
+
 import 'bootstrap/dist/css/bootstrap.min.css'
 import './index.css'
-import Cadastro from './paginas/cadastro/index.jsx'
-import NovoExame from './paginas/novo-exame/index.jsx'
+import App from './App.jsx'
+
+
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <Cadastro />
-    <NovoExame />
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>
   </StrictMode>,
 )
