@@ -3,6 +3,7 @@ import React from 'react';
 import { Routes, Route } from 'react-router-dom';
 import CadastroPneumoIA from './paginas/cadastro/index.jsx';
 import LoginPneumoIA from './paginas/login/login.jsx';
+import Dashboard from './paginas/dashboard/dashboard.jsx';
 
 export default function App() {
   return (
@@ -13,6 +14,7 @@ export default function App() {
       {/* rotas que o site vai passar */}
       <Route path="/cadastro" element={<CadastroPneumoIA />} />
       <Route path="/login" element={<LoginPneumoIA />} />
+      <Route path="/dashboard" element={<Dashboard/>} />
     </Routes>
   );
 }
