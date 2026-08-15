@@ -4,6 +4,7 @@ import { Routes, Route } from 'react-router-dom';
 import CadastroPneumoIA from './paginas/cadastro/index.jsx';
 import LoginPneumoIA from './paginas/login/login.jsx';
 import Dashboard from './paginas/dashboard/dashboard.jsx';
+import NovoExame from './paginas/novo-exame/novo_exame.jsx';
 
 export default function App() {
   return (
@@ -15,6 +16,7 @@ export default function App() {
       <Route path="/cadastro" element={<CadastroPneumoIA />} />
       <Route path="/login" element={<LoginPneumoIA />} />
       <Route path="/dashboard" element={<Dashboard/>} />
+      <Route path="/novo-exame" element={<NovoExame/>} />
     </Routes>
   );
 }
