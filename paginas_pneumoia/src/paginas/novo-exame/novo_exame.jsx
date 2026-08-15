@@ -1,36 +1,32 @@
 import React, { useState, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import './style.css';
 
 const API_URL = 'http://localhost:8000/analisar';
 
 export default function NovoExame() {
     const [idPaciente, setIdPaciente] = useState('');
+    const [nomePaciente, setNomePaciente] = useState('');
     const [imagemSelecionada, setImagemSelecionada] = useState(null);
     const [previewUrl, setPreviewUrl] = useState(null);
-    const [resultado, setResultado] = useState(null);
     const [carregando, setCarregando] = useState(false);
     const [erro, setErro] = useState(null);
     const inputRef = useRef(null);
+    const navegar = useNavigate();
 
     function selecionarImagem(arquivo) {
         setImagemSelecionada(arquivo);
         setPreviewUrl(URL.createObjectURL(arquivo));
-        setResultado(null);
         setErro(null);
     }
 
     function aoSelecionarArquivo(e) {
-        if (e.target.files[0]) {
-            selecionarImagem(e.target.files[0]);
-        }
+        if (e.target.files[0]) selecionarImagem(e.target.files[0]);
     }
 
     function aoSoltarArquivo(e) {
         e.preventDefault();
-        if (e.dataTransfer.files[0]) {
-            selecionarImagem(e.dataTransfer.files[0]);
-        }
+        if (e.dataTransfer.files[0]) selecionarImagem(e.dataTransfer.files[0]);
     }
 
     async function enviarImagem() {
@@ -40,28 +36,27 @@ export default function NovoExame() {
         }
         setCarregando(true);
         setErro(null);
-        setResultado(null);
 
         const formData = new FormData();
         formData.append('arquivo', imagemSelecionada);
 
         try {
-            const resposta = await fetch(API_URL, {
-                method: 'POST',
-                body: formData,
-            });
+            const resposta = await fetch(API_URL, { method: 'POST', body: formData });
             const dados = await resposta.json();
-            setResultado(dados);
+            navegar('/resultado', {
+                state: {
+                    resultado: dados,
+                    previewUrl: previewUrl,
+                    idPaciente: idPaciente,
+                    nomePaciente: nomePaciente,
+                    dataExame: new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })
+                }
+            });
         } catch (e) {
             setErro('Erro ao conectar com a API. Verifique se o backend está rodando.');
         } finally {
             setCarregando(false);
         }
-    }
-
-    function corResultado() {
-        if (!resultado) return '';
-        return resultado.resultado === 'NORMAL' ? '#16a34a' : '#dc2626';
     }
 
     return (
@@ -101,36 +96,23 @@ export default function NovoExame() {
                 <section className="cartao-formulario">
                     <div className="coluna-paciente">
                         <h2 className="titulo-coluna">Dados paciente</h2>
-                        <label className="rotulo-campo">ID paciente</label>
+                        <label className="rotulo-campo">Nome do paciente</label>
                         <input
                             type="text"
                             className="campo-id-paciente"
-                            placeholder="Digite o ID do paciente"
-                            value={idPaciente}
-                            onChange={function(e) { setIdPaciente(e.target.value); }}
+                            placeholder="Digite o nome do paciente"
+                            value={nomePaciente}
+                            onChange={function (e) { setNomePaciente(e.target.value); }}
+                            style={{ marginBottom: '12px' }}
                         />
-
-                        {resultado && (
-                            <div style={{ marginTop: '24px', padding: '16px', borderRadius: '8px', background: '#f8faff', border: '1px solid #e2e8f0' }}>
-                                <p style={{ fontWeight: 700, fontSize: '16px', color: corResultado(), marginBottom: '8px' }}>
-                                    Resultado: {resultado.resultado}
-                                </p>
-                                <p style={{ fontSize: '13px', color: '#374151' }}>
-                                    Confiança: {resultado.confianca}%
-                                </p>
-                                {resultado.subtipo && (
-                                    <>
-                                        <p style={{ fontSize: '13px', color: '#374151', marginTop: '8px' }}>
-                                            Subtipo: {resultado.subtipo}
-                                        </p>
-                                        <p style={{ fontSize: '13px', color: '#374151' }}>
-                                            Confiança subtipo: {resultado.confianca_subtipo}%
-                                        </p>
-                                    </>
-                                )}
-                            </div>
-                        )}
-
+                        <label className="rotulo-campo">ID do exame</label>
+                        <input
+                            type="text"
+                            className="campo-id-paciente"
+                            placeholder="Ex: RX-39282"
+                            value={idPaciente}
+                            onChange={function (e) { setIdPaciente(e.target.value); }}
+                        />
                         {erro && (
                             <p style={{ marginTop: '16px', color: '#dc2626', fontSize: '13px' }}>{erro}</p>
                         )}
@@ -139,11 +121,10 @@ export default function NovoExame() {
                     <div className="coluna-imagem">
                         <h2 className="titulo-coluna">Imagem raio-X</h2>
                         <p className="formatos-suportados">Formatos suportados: PNG, JPG, JPEG</p>
-
                         <div
                             className="area-upload"
-                            onClick={function() { inputRef.current.click(); }}
-                            onDragOver={function(e) { e.preventDefault(); }}
+                            onClick={function () { inputRef.current.click(); }}
+                            onDragOver={function (e) { e.preventDefault(); }}
                             onDrop={aoSoltarArquivo}
                             style={{ cursor: 'pointer' }}
                         >
@@ -159,7 +140,6 @@ export default function NovoExame() {
                                 </>
                             )}
                         </div>
-
                         <input
                             ref={inputRef}
                             type="file"
@@ -167,13 +147,8 @@ export default function NovoExame() {
                             style={{ display: 'none' }}
                             onChange={aoSelecionarArquivo}
                         />
-
                         <div className="acoes-formulario">
-                            <button
-                                className="botao-upload"
-                                onClick={enviarImagem}
-                                disabled={carregando}
-                            >
+                            <button className="botao-upload" onClick={enviarImagem} disabled={carregando}>
                                 {carregando ? 'Analisando...' : 'Analisar'}
                             </button>
                         </div>
