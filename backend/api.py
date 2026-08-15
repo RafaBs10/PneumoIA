@@ -1,4 +1,4 @@
-from fastapi import FastAPI, File, UploadFile
+from fastapi import FastAPI, File, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from transformers import pipeline, AutoImageProcessor, AutoModelForImageClassification
 from PIL import Image
@@ -47,8 +47,11 @@ def classificar_subtipo(imagem):
 
 @app.post("/analisar")
 async def analisar(arquivo: UploadFile = File(...)):
-    conteudo = await arquivo.read()
-    imagem = Image.open(io.BytesIO(conteudo)).convert("RGB")
+    try:
+        conteudo = await arquivo.read()
+        imagem = Image.open(io.BytesIO(conteudo)).convert("RGB")
+    except Exception:
+        raise HTTPException(status_code=400, detail="Arquivo inválido. Envie uma imagem PNG, JPG ou JPEG.")
 
     resultado_binario, confianca_binario = classificar_binario(imagem)
 
