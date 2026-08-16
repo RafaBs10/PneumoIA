@@ -84,7 +84,7 @@ async def analisar(arquivo: UploadFile = File(...)):
         # Se for um macaco, ele lança um Erro 400 avisando o Frontend e interrompe a análise
         raise HTTPException(
             status_code=400, 
-            detail=f"Imagem inválida. Isso parece ser outra coisa e não um Raio-X de tórax (Confiança: {confianca_filtro}%)."
+            detail=f"Imagem inválida."
         )
 
     # PASSO 2: Se passou no filtro, roda o modelo Normal vs Pneumonia

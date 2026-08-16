@@ -36,10 +36,10 @@ export default function Dashboard() {
         <div className="tela-dashboard">
             {/* menu lateral fixo para todas as abas */}
             <aside className="barra-lateral">
-                <div className="marca-lateral">
+                <Link to="/dashboard" className="marca-lateral" style={{ textDecoration: 'none' }}>
                     <img src="src/assets/PneumoIA.png" alt="Logo PneumoIA" className="logo-img-lateral" />
                     <span className="titulo-lateral">Pneumo<span className="destaque-azul">IA</span></span>
-                </div>
+                </Link>
 
                 <nav className="menu-lateral">
 
