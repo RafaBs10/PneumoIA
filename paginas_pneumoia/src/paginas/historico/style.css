@@ -1,0 +1,159 @@
+.tela-historico .conteudo-principal {
+    min-width: 0;
+}
+
+.cabecalho-historico {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #fff;
+    border-radius: 5px;
+    border-left: 10px solid #2f6fe0;
+    padding: 16px 22px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+    margin-bottom: 4px;
+}
+
+.topo-historico {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    margin: 20px 0;
+}
+
+.campo-busca-historico {
+    width: 360px;
+    max-width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 5px;
+    background: #fff;
+    color: #374151;
+    font-size: 13px;
+    outline: none;
+}
+
+.campo-busca-historico:focus {
+    border-color: #2f6fe0;
+}
+
+.campo-busca-historico::placeholder {
+    color: #9ca3af;
+}
+
+.botao-novo-exame-historico {
+    display: inline-block;
+    background: #2f6fe0;
+    color: #fff;
+    border-radius: 10px;
+    padding: 10px 20px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.botao-novo-exame-historico:hover {
+    background: #2559b8;
+    color: #fff;
+}
+
+.cartao-tabela-historico {
+    background: #fff;
+    border-radius: 5px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+    overflow: hidden;
+}
+
+.rolagem-tabela-historico {
+    overflow-x: auto;
+}
+
+.tabela-historico {
+    width: 100%;
+    min-width: 760px;
+    border-collapse: collapse;
+}
+
+.tabela-historico thead {
+    background: #f5f8fc;
+}
+
+.tabela-historico th {
+    padding: 14px 20px;
+    color: #6b7280;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.tabela-historico td {
+    padding: 14px 20px;
+    color: #374151;
+    font-size: 14px;
+    border-top: 1px solid #eef1f6;
+    white-space: nowrap;
+}
+
+.tabela-historico tbody tr:hover {
+    background: #f7faff;
+}
+
+.mensagem-sem-exames {
+    padding: 48px 20px;
+    color: #6b7280;
+    font-size: 14px;
+    text-align: center;
+}
+
+.resumo-historico {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    margin-top: 20px;
+}
+
+.cartao-resumo-historico {
+    flex: 1 1 180px;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border-radius: 5px;
+    padding: 20px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+}
+
+.rotulo-resumo-historico {
+    color: #4b5563;
+    font-size: 13px;
+}
+
+.numero-resumo-historico {
+    color: #2f6fe0;
+    font-size: 26px;
+    font-weight: 700;
+}
+
+@media (max-width: 700px) {
+    .topo-historico {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .campo-busca-historico,
+    .botao-novo-exame-historico {
+        width: 100%;
+    }
+
+    .botao-novo-exame-historico {
+        text-align: center;
+    }
+
+    .cabecalho-historico {
+        align-items: flex-start;
+        gap: 12px;
+        flex-direction: column;
+    }
+}

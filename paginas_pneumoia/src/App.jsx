@@ -5,6 +5,7 @@ import LoginPneumoIA from './paginas/login/login.jsx';
 import Dashboard from './paginas/dashboard/dashboard.jsx';
 import NovoExame from './paginas/novo-exame/novo_exame.jsx';
 import Resultado from './paginas/resultado/resultado.jsx';
+import Historico from './paginas/historico/historico.jsx';
 
 export default function App() {
   return (
@@ -15,6 +16,7 @@ export default function App() {
       <Route path="/dashboard" element={<Dashboard />} />
       <Route path="/novo-exame" element={<NovoExame />} />
       <Route path="/resultado" element={<Resultado />} />
+      <Route path="/historico" element={<Historico />} />
     </Routes>
   );
 }
