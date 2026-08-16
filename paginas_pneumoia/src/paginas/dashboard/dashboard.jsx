@@ -53,7 +53,7 @@ export default function Dashboard() {
             <aside className="barra-lateral">
                 <Link to="/dashboard" className="marca-lateral" style={{ textDecoration: 'none' }}>
                     <img src="src/assets/PneumoIA.png" alt="Logo PneumoIA" className="logo-img-lateral" />
-                    <span className="titulo-lateral">Pneumo<span className="destaque-azul">IA</span></span>
+                    <span className="titulo-lateral">Pneumo<span className="destaque-claro">IA</span></span>
                 </Link>
 
                 <nav className="menu-lateral">

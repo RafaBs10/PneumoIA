@@ -12,37 +12,39 @@ Desenvolvido como Trabalho de Conclusão de Curso (TCC) no **CEFET-MG — Unidad
 
 ## 🧠 Como funciona
 
-O sistema utiliza dois modelos de IA em pipeline sequencial:
+O sistema utiliza três modelos de IA em pipeline sequencial para garantir segurança e precisão:
 
-1. **`lxyuan/vit-xray-pneumonia-classification`** — detecta se há pneumonia na imagem (acurácia: 97,28%)
-2. **`kiselyovd/chest-xray-classifier`** — se houver pneumonia, classifica o subtipo: bacteriana ou viral (acurácia: 91,51%)
+1. **`openai/clip-vit-base-patch32`** — Filtro OOD (Out-of-Distribution). Impede que o sistema processe e emita laudos falsos para imagens que não sejam de um raio-X de pulmão (como fotos aleatórias, animais ou objetos).
+2. **`lxyuan/vit-xray-pneumonia-classification`** — Detecta se há pneumonia na imagem de raio-X (acurácia: 97,28%).
+3. **`kiselyovd/chest-xray-classifier`** — Se houver pneumonia, classifica o subtipo: bacteriana ou viral (acurácia: 91,51%).
 
 ---
 
 ## 🗂️ Estrutura do projeto
 
-```
+```text
 PneumoIA/
 ├── backend/
 │   ├── api.py               # API FastAPI com os modelos de IA
 │   └── requirements.txt     # Dependências Python
 └── paginas_pneumoia/        # Frontend React (Vite)
-    └── src/
-        └── paginas/
-            └── novo-exame/  # Página de análise de imagens
+    ├── src/
+    │   ├── lib/supabase.js  # Conexão com Banco de Dados e Auth
+    │   ├── paginas/         # Telas (Login, Cadastro, Novo Exame, Dashboard)
+    │   └── App.jsx          # Configuração de Rotas Protegidas (Guards)
 ```
 
 ---
 
-## ⚙️ Pré-requisitos
+## ⚙️ Pré-requisitos (Local)
 
 - [Python 3.10+](https://www.python.org/downloads/)
 - [Node.js LTS](https://nodejs.org/)
-- Conexão com internet na primeira execução (para baixar os modelos ~500MB)
+- Conexão com internet (para baixar os modelos e se comunicar com o Supabase)
 
 ---
 
-## 🚀 Como rodar
+## 🚀 Como rodar localmente
 
 ### 1. Clone o repositório
 
@@ -61,7 +63,7 @@ pip install -r requirements.txt
 python -m uvicorn api:app --host 0.0.0.0 --port 8000
 ```
 
-Aguarde a mensagem `Application startup complete` — na primeira vez os modelos serão baixados automaticamente do Hugging Face (~500MB).
+Aguarde a mensagem `Application startup complete` — na primeira vez os modelos serão baixados automaticamente da Hugging Face (~2GB total).
 
 ### 3. Inicie o frontend
 
@@ -77,31 +79,40 @@ npm run dev
 
 Abra o navegador em:
 
-```
+```text
 http://localhost:5173
 ```
 
 ---
 
+## 🌐 Deploy (Nuvem)
+
+O sistema já está configurado para variáveis de ambiente na nuvem:
+- **Frontend (Grátis):** Hospede a pasta `paginas_pneumoia` na **Vercel** e configure a variável `VITE_API_URL` com a URL do backend.
+- **Backend (IA):** Devido ao consumo de RAM dos modelos PyTorch (aprox. 1.5GB), recomenda-se o uso do **Render.com** (Plano Standard). O serviço é cobrado por tempo de uso.
+
+---
+
 ## 🖥️ Como usar
 
-1. Faça login ou cadastre-se
-2. Vá até **Novo Exame**
-3. Digite o ID do paciente
-4. Faça upload de uma imagem de raio-X (PNG, JPG ou JPEG)
-5. Clique em **Analisar**
-6. O resultado aparecerá com:
+1. Crie uma conta na tela de Cadastro.
+2. Acesse o sistema via Login.
+3. Vá até **Novo Exame** e insira os dados do paciente.
+4. Faça upload de uma imagem de raio-X (PNG, JPG ou JPEG).
+5. Clique em **Analisar**.
+6. O resultado será exibido e salvo automaticamente no **Dashboard** do seu perfil médico, contendo:
    - Classificação: **NORMAL** ou **PNEUMONIA**
    - Percentual de confiança
-   - Subtipo (bacteriana ou viral), caso haja pneumonia
+   - Subtipo (bacteriana ou viral)
+   - Data e Hora
 
 ---
 
 ## ⚠️ Limitações
 
-- O sistema foi desenvolvido como ferramenta de **apoio ao diagnóstico**, não substituindo a avaliação médica
-- Os modelos foram treinados em imagens pediátricas — o desempenho em adultos pode variar
-- O dataset utilizado contempla apenas pneumonia bacteriana e viral, não incluindo pneumonia fúngica ou por aspiração
+- O sistema foi desenvolvido como ferramenta de **apoio ao diagnóstico**, não substituindo a avaliação médica profissional.
+- Os modelos foram treinados em imagens pediátricas — o desempenho em adultos pode variar.
+- O dataset utilizado contempla apenas pneumonia bacteriana e viral, não incluindo pneumonia fúngica ou por aspiração.
 
 ---
 
@@ -111,6 +122,6 @@ http://localhost:5173
 |---|---|
 | Frontend | React, Vite, React Router |
 | Backend | Python, FastAPI, Uvicorn |
+| Banco de Dados | Supabase (PostgreSQL, Auth, Storage) |
 | IA | Hugging Face Transformers, PyTorch |
-| Modelos | ViT (Vision Transformer), ConvNeXt-V2 |
-| Dataset | Chest X-Ray Images (Pneumonia) — Kaggle |
+| Modelos | CLIP, ViT (Vision Transformer), ConvNeXt-V2 |
