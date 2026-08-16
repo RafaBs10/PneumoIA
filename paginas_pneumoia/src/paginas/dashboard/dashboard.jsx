@@ -4,6 +4,34 @@ import { Link } from 'react-router-dom';
 import './style.css';
 
 export default function Dashboard() {
+    // Futuramente, estes dados serão recebidos do backend.
+    const examesRecentes = [
+        {
+            paciente: 'Ana Maria Silva',
+            id: 'TX-9021',
+            resultado: 'Normal',
+            dataHora: '24/05/2026 14:30'
+        },
+        {
+            paciente: 'João Pedro Santos',
+            id: 'TX-9022',
+            resultado: 'Suspeito',
+            dataHora: '24/05/2026 11:15'
+        },
+        {
+            paciente: 'Carlos Eduardo Lima',
+            id: 'TX-9023',
+            resultado: 'Crítico',
+            dataHora: '23/05/2026 16:40'
+        }
+    ];
+
+    function classeResultado(resultado) {
+        if (resultado === 'Normal') return 'resultado resultado-normal';
+        if (resultado === 'Suspeito') return 'resultado resultado-suspeito';
+        return 'resultado resultado-critico';
+    }
+
     return (
         <div className="tela-dashboard">
             {/* menu lateral fixo para todas as abas */}
@@ -59,14 +87,19 @@ export default function Dashboard() {
                         <span className="cartao-icone">🩺</span>
                         <div className="cartao-texto">
                             <span className="cartao-label">Exames Recentes</span>
-                            <span className="cartao-numero">{/* numero do exames recentes */}10</span>
+                            <span className="cartao-numero">{examesRecentes.length}</span>
                         </div>
                     </div>
                 </section>
 
                 {/* tabela com os ultimos exames*/}
                 <section className="secao-tabela">
-                    <h2 className="titulo-secao">Exames Recentes</h2>
+                    <div className="cabecalho-secao-dashboard">
+                        <h2 className="titulo-secao">Exames Recentes</h2>
+                        <Link to="/historico" className="link-historico-dashboard">
+                            Ver histórico completo
+                        </Link>
+                    </div>
 
                     <div className="tabela-cartao">
                         <table className="tabela-exames">
@@ -79,7 +112,20 @@ export default function Dashboard() {
                                 </tr>
                             </thead>
                             <tbody>
-                                {/* as linhas da tabela vao entrar aqui */}
+                                {examesRecentes.map(function (exame) {
+                                    return (
+                                        <tr key={exame.id}>
+                                            <td>{exame.paciente}</td>
+                                            <td>{exame.id}</td>
+                                            <td>
+                                                <span className={classeResultado(exame.resultado)}>
+                                                    {exame.resultado}
+                                                </span>
+                                            </td>
+                                            <td>{exame.dataHora}</td>
+                                        </tr>
+                                    );
+                                })}
                             </tbody>
                         </table>
                     </div>

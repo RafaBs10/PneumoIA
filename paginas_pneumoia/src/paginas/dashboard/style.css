@@ -166,10 +166,30 @@
 }
 
 /* parte da tabela*/
+.cabecalho-secao-dashboard {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 12px;
+}
+
 .titulo-secao {
     font-size: 17px;
     color: #1f2937;
-    margin-bottom: 12px;
+    margin-bottom: 0;
+}
+
+.link-historico-dashboard {
+    color: #2f6fe0;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.link-historico-dashboard:hover {
+    color: #2559b8;
+    text-decoration: underline;
 }
 
 .tabela-cartao {
@@ -201,6 +221,10 @@
     font-size: 14px;
     color: #374151;
     border-top: 1px solid #eef1f6;
+}
+
+.tabela-exames tbody tr:hover {
+    background: #f7faff;
 }
 
 .celula-paciente {
