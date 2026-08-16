@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { supabase } from '../../lib/supabase';
 import './style.css';
 
 const API_URL = 'http://localhost:8000/analisar';
@@ -11,8 +12,20 @@ export default function NovoExame() {
     const [previewUrl, setPreviewUrl] = useState(null);
     const [carregando, setCarregando] = useState(false);
     const [erro, setErro] = useState(null);
+    const [medicoNome, setMedicoNome] = useState('Carregando...');
     const inputRef = useRef(null);
     const navegar = useNavigate();
+
+    // Busca o nome do médico assim que a tela abre
+    React.useEffect(() => {
+        async function buscarMedico() {
+            const { data: { user } } = await supabase.auth.getUser();
+            if (user) {
+                setMedicoNome(user.user_metadata?.nome || user.email);
+            }
+        }
+        buscarMedico();
+    }, []);
 
     function selecionarImagem(arquivo) {
         setImagemSelecionada(arquivo);
@@ -41,17 +54,54 @@ export default function NovoExame() {
         formData.append('arquivo', imagemSelecionada);
 
         try {
+            // 1. Envia para o FastAPI Python (IA)
             const resposta = await fetch(API_URL, { method: 'POST', body: formData });
-
-            // NOVO: Captura o erro do backend se for um Macaco / Rascunho e mostra na tela!
             if (!resposta.ok) {
                 const erroData = await resposta.json();
-                setErro(erroData.detail || 'Erro ao analisar a imagem.');
+                setErro(erroData.detail || 'Erro ao processar a imagem.');
                 setCarregando(false);
                 return;
             }
-
             const dados = await resposta.json();
+
+            // 2. Faz o upload da imagem para o Supabase Storage (Bucket 'exames-imagens')
+            const fileName = `${Date.now()}_${imagemSelecionada.name}`;
+            const { data: uploadData, error: uploadError } = await supabase.storage
+                .from('exames-imagens')
+                .upload(fileName, imagemSelecionada);
+            
+            if (uploadError) {
+                console.error("Erro no upload:", uploadError);
+                throw new Error("Não foi possível salvar a imagem na nuvem.");
+            }
+
+            const { data: publicUrlData } = supabase.storage.from('exames-imagens').getPublicUrl(fileName);
+            const imagem_url = publicUrlData.publicUrl;
+
+            // 3. Pega o usuário logado (Médico)
+            const { data: { user } } = await supabase.auth.getUser();
+
+            // 4. Salva o registro completo na tabela 'exames' no Banco de Dados
+            const { error: dbError } = await supabase
+                .from('exames')
+                .insert([
+                    {
+                        medico_id: user?.id || null,
+                        nome_paciente_temp: nomePaciente,
+                        codigo_exame_temp: idPaciente,
+                        resultado_ia: dados.resultado,
+                        subtipo_ia: dados.subtipo,
+                        confianca_resultado: dados.confianca,
+                        confianca_subtipo: dados.confianca_subtipo,
+                        imagem_url: imagem_url
+                    }
+                ]);
+
+            if (dbError) {
+                console.error("Erro no BD:", dbError);
+                throw new Error("Erro no Banco: " + dbError.message);
+            }
+
             navegar('/resultado', {
                 state: {
                     resultado: dados,
@@ -62,7 +112,8 @@ export default function NovoExame() {
                 }
             });
         } catch (e) {
-            setErro('Erro ao conectar com a API. Verifique se o backend está rodando.');
+            setErro(e.message || 'Erro ao conectar com a API ou Banco de Dados.');
+        } finally {
             setCarregando(false);
         }
     }
@@ -98,7 +149,7 @@ export default function NovoExame() {
                         </span>
                         Novo Exame
                     </h1>
-                    <span className="usuario-logado">Dr. Pessoa aleatória</span>
+                    <span className="usuario-logado">Dr(a). {medicoNome}</span>
                 </header>
 
                 <section className="cartao-formulario">

@@ -52,7 +52,7 @@ body {
 }
 
 .destaque-azul {
-  color: #3b82f6; /* azul claro */
+  color: #2563eb; /* Azul escuro mais visível */
 }
 
 /* caixa grande azul com gradient */
@@ -143,4 +143,63 @@ body {
   color: #111827;
   font-weight: bold;
   text-decoration: underline;
+}
+
+/* Modal de Sucesso */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+}
+
+.modal-conteudo {
+  background: white;
+  padding: 40px;
+  border-radius: 12px;
+  text-align: center;
+  max-width: 400px;
+  width: 90%;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+  color: #333;
+}
+
+.icone-sucesso {
+  font-size: 50px;
+  margin-bottom: 15px;
+}
+
+.modal-conteudo h2 {
+  color: #2563eb;
+  margin-bottom: 10px;
+}
+
+.modal-conteudo p {
+  color: #666;
+  margin-bottom: 25px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.btn-ok-modal {
+  background-color: #2563eb;
+  color: white;
+  border: none;
+  padding: 12px 30px;
+  border-radius: 8px;
+  font-weight: bold;
+  font-size: 16px;
+  cursor: pointer;
+  transition: 0.2s;
+  width: 100%;
+}
+
+.btn-ok-modal:hover {
+  background-color: #1e40af;
 }

@@ -33,6 +33,10 @@
 }
 
 /* mexe no texto de esqueci a senha */
+.destaque-azul {
+  color: #2563eb;
+}
+
 .link-esqueci {
   color: white;
   font-size: 13px;
