@@ -85,11 +85,11 @@ http://localhost:5173
 
 ---
 
-## 🌐 Deploy (Nuvem)
+## 🌐 Arquitetura de Implantação
 
-O sistema já está configurado para variáveis de ambiente na nuvem:
-- **Frontend (Grátis):** Hospede a pasta `paginas_pneumoia` na **Vercel** e configure a variável `VITE_API_URL` com a URL do backend.
-- **Backend (IA):** Devido ao consumo de RAM dos modelos PyTorch (aprox. 1.5GB), recomenda-se o uso do **Render.com** (Plano Standard). O serviço é cobrado por tempo de uso.
+O sistema é projetado com uma arquitetura desacoplada (Frontend/Backend) e está preparado para implantação em ambientes de nuvem (Cloud Computing) ou instâncias locais:
+- **Frontend:** Suporta implantação estática ou serverless (configurável via variável de ambiente `VITE_API_URL`).
+- **Backend (API de IA):** Requer um ambiente com pelo menos 2GB de memória RAM disponível para a alocação e inferência dos modelos PyTorch. Pode ser conteinerizado ou hospedado em plataformas PaaS compatíveis com Python ASGI.
 
 ---
 
