@@ -83,13 +83,7 @@ Abra o navegador em:
 http://localhost:5173
 ```
 
----
 
-## 🌐 Arquitetura de Implantação
-
-O sistema é projetado com uma arquitetura desacoplada (Frontend/Backend) e está preparado para implantação em ambientes de nuvem (Cloud Computing) ou instâncias locais:
-- **Frontend:** Suporta implantação estática ou serverless (configurável via variável de ambiente `VITE_API_URL`).
-- **Backend (API de IA):** Requer um ambiente com pelo menos 2GB de memória RAM disponível para a alocação e inferência dos modelos PyTorch. Pode ser conteinerizado ou hospedado em plataformas PaaS compatíveis com Python ASGI.
 
 ---
 
