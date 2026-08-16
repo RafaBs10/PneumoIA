@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import './style.css';
 
-const API_URL = 'http://localhost:8000/analisar';
+// Tenta pegar a URL da nuvem. Se não tiver (rodando no seu PC local), usa o localhost
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/analisar';
 
 export default function NovoExame() {
     const [idPaciente, setIdPaciente] = useState('');
