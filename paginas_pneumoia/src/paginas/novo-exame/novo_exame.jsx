@@ -42,6 +42,15 @@ export default function NovoExame() {
 
         try {
             const resposta = await fetch(API_URL, { method: 'POST', body: formData });
+
+            // NOVO: Captura o erro do backend se for um Macaco / Rascunho e mostra na tela!
+            if (!resposta.ok) {
+                const erroData = await resposta.json();
+                setErro(erroData.detail || 'Erro ao analisar a imagem.');
+                setCarregando(false);
+                return;
+            }
+
             const dados = await resposta.json();
             navegar('/resultado', {
                 state: {
@@ -54,7 +63,6 @@ export default function NovoExame() {
             });
         } catch (e) {
             setErro('Erro ao conectar com a API. Verifique se o backend está rodando.');
-        } finally {
             setCarregando(false);
         }
     }
