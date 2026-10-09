@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
+import '../dashboard/style.css';
 import './style.css';
 
 // Tenta pegar a URL da nuvem. Se não tiver (rodando no seu PC local), usa o localhost
@@ -27,6 +28,11 @@ export default function NovoExame() {
         }
         buscarMedico();
     }, []);
+
+    async function handleLogout() {
+        await supabase.auth.signOut();
+        navegar('/login');
+    }
 
     function selecionarImagem(arquivo) {
         setImagemSelecionada(arquivo);
@@ -150,7 +156,12 @@ export default function NovoExame() {
                         </span>
                         Novo Exame
                     </h1>
-                    <span className="usuario-logado">Dr(a). {medicoNome}</span>
+                    <div className="area-usuario-header">
+                        <span className="usuario-logado">Dr(a). {medicoNome}</span>
+                        <button onClick={handleLogout} className="btn-logout-header" title="Encerrar sessão">
+                            Sair
+                        </button>
+                    </div>
                 </header>
 
                 <section className="cartao-formulario">

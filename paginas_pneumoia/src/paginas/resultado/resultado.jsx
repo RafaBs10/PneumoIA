@@ -1,14 +1,59 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { supabase } from '../../lib/supabase';
+import '../dashboard/style.css';
 import './style.css';
 
 export default function Resultado() {
     const { state } = useLocation();
     const navegar = useNavigate();
+    const [medicoNome, setMedicoNome] = useState('Carregando...');
 
-    if (!state) {
-        navegar('/novo-exame');
-        return null;
+    useEffect(() => {
+        async function obterUsuario() {
+            const { data: { user } } = await supabase.auth.getUser();
+            if (user) {
+                setMedicoNome(user.user_metadata?.nome || user.email);
+            }
+        }
+        obterUsuario();
+    }, []);
+
+    async function handleLogout() {
+        await supabase.auth.signOut();
+        navegar('/login');
+    }
+
+    if (!state || !state.resultado) {
+        return (
+            <div className="tela-dashboard">
+                <aside className="barra-lateral">
+                    <Link to="/dashboard" className="marca-lateral" style={{ textDecoration: 'none' }}>
+                        <img src="src/assets/PneumoIA.png" alt="Logo PneumoIA" className="logo-img-lateral" />
+                        <span className="titulo-lateral">Pneumo<span className="destaque-claro">IA</span></span>
+                    </Link>
+                    <nav className="menu-lateral">
+                        <Link to="/dashboard" className="item-menu">
+                            <span className="icone-menu">▦</span> Dashboard
+                        </Link>
+                        <Link to="/novo-exame" className="item-menu">
+                            <span className="icone-menu">+</span> Novo Exame
+                        </Link>
+                        <Link to="/historico" className="item-menu">
+                            <span className="icone-menu">⏱</span> Histórico
+                        </Link>
+                    </nav>
+                </aside>
+                <main className="conteudo-principal" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                    <h2>Nenhum resultado selecionado para exibição.</h2>
+                    <p style={{ color: '#6b7280', margin: '12px 0 24px' }}>Selecione um exame no Histórico ou faça uma nova análise.</p>
+                    <div style={{ display: 'flex', gap: '12px' }}>
+                        <button className="botao-novo-exame" onClick={() => navegar('/novo-exame')}>Fazer Novo Exame</button>
+                        <button className="botao-novo-exame" style={{ background: '#4b5563' }} onClick={() => navegar('/historico')}>Ver Histórico</button>
+                    </div>
+                </main>
+            </div>
+        );
     }
 
     const { resultado, previewUrl, idPaciente, nomePaciente, dataExame } = state;
@@ -26,12 +71,15 @@ export default function Resultado() {
         return resultado.resultado === 'NORMAL' ? '#16a34a' : '#dc2626';
     }
 
+    const confiancaNum = resultado.confianca ? Number(resultado.confianca) : 0;
+    const confiancaSubtipoNum = resultado.confianca_subtipo ? Number(resultado.confianca_subtipo) : 0;
+
     return (
         <div className="tela-dashboard">
             <aside className="barra-lateral">
                 <Link to="/dashboard" className="marca-lateral" style={{ textDecoration: 'none' }}>
                     <img src="src/assets/PneumoIA.png" alt="Logo PneumoIA" className="logo-img-lateral" />
-                    <span className="titulo-lateral">Pneumo<span className="destaque-azul">IA</span></span>
+                    <span className="titulo-lateral">Pneumo<span className="destaque-claro">IA</span></span>
                 </Link>
                 <nav className="menu-lateral">
                     <Link to="/dashboard" className="item-menu">
@@ -55,15 +103,26 @@ export default function Resultado() {
                         <span className="icone-pulmao">
                             <img src="src/assets/PneumoIA.png" alt="Logo PneumoIA" className="logo-img-lateral" />
                         </span>
-                        Resultado da Análise Digital
+                        Laudo & Resultado do Exame
                     </h1>
-                    <span className="usuario-logado">Dr. Pessoa aleatória</span>
+                    <div className="area-usuario-header">
+                        <span className="usuario-logado">Dr(a). {medicoNome}</span>
+                        <button onClick={handleLogout} className="btn-logout-header" title="Encerrar sessão">
+                            Sair
+                        </button>
+                    </div>
                 </header>
 
                 <section className="cartao-resultado">
                     <div className="resultado-imagem">
-                        <p className="resultado-label-imagem">Visualização Diagnóstica</p>
-                        <img src={previewUrl} alt="Raio-X analisado" className="resultado-xray" />
+                        <p className="resultado-label-imagem">Visualização Diagnóstica (Raio-X)</p>
+                        {previewUrl ? (
+                            <img src={previewUrl} alt="Raio-X analisado" className="resultado-xray" />
+                        ) : (
+                            <div style={{ height: '320px', background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', borderRadius: '8px' }}>
+                                Imagem indisponível
+                            </div>
+                        )}
                     </div>
 
                     <div className="resultado-dados">
@@ -78,33 +137,34 @@ export default function Resultado() {
                             </div>
                             <div className="resultado-info-item">
                                 <span className="resultado-info-label">DATA DO EXAME</span>
-                                <span className="resultado-info-valor">{dataExame}</span>
+                                <span className="resultado-info-valor">{dataExame || 'Data não registrada'}</span>
                             </div>
                         </div>
 
                         <div className="resultado-card-ia">
-                            <p className="resultado-card-titulo">Resultado da IA</p>
+                            <p className="resultado-card-titulo">Diagnóstico da Inteligência Artificial</p>
                             <p className="resultado-card-diagnostico" style={{ color: corResultado() }}>
                                 {textoResultado()}
                             </p>
-                            <p className="resultado-card-confianca-label">Confiança da Análise</p>
+                            <p className="resultado-card-confianca-label">Confiança Geral da Detecção</p>
                             <div className="resultado-barra-container">
                                 <div
                                     className="resultado-barra-preenchimento"
                                     style={{
-                                        width: `${resultado.confianca}%`,
+                                        width: `${Math.min(100, Math.max(0, confiancaNum))}%`,
                                         background: corResultado()
                                     }}
                                 />
                             </div>
                             <p className="resultado-confianca-valor" style={{ color: corResultado() }}>
-                                {resultado.confianca}%
+                                {confiancaNum ? confiancaNum.toFixed(1) + '%' : 'N/A'}
                             </p>
+
                             {resultado.subtipo && (
                                 <div className="resultado-subtipo">
-                                    <p className="resultado-card-confianca-label">Confiança do Subtipo</p>
+                                    <p className="resultado-card-confianca-label">Subtipo Identificado: {resultado.subtipo.replace('_PNEUMONIA', '')}</p>
                                     <p className="resultado-confianca-valor" style={{ color: corResultado() }}>
-                                        {resultado.confianca_subtipo}%
+                                        {confiancaSubtipoNum ? confiancaSubtipoNum.toFixed(1) + '%' : ''}
                                     </p>
                                 </div>
                             )}
@@ -112,7 +172,21 @@ export default function Resultado() {
 
                         <div className="resultado-acoes">
                             <button className="botao-novo-exame" onClick={function () { navegar('/novo-exame'); }}>
-                                Novo Exame
+                                + Realizar Novo Exame
+                            </button>
+                            <button
+                                className="botao-novo-exame"
+                                style={{ background: '#4b5563' }}
+                                onClick={function () { navegar('/historico'); }}
+                            >
+                                ⏱ Ver no Histórico
+                            </button>
+                            <button
+                                className="botao-novo-exame"
+                                style={{ background: 'transparent', border: '1px solid #2f6fe0', color: '#2f6fe0' }}
+                                onClick={function () { navegar('/dashboard'); }}
+                            >
+                                ← Voltar ao Dashboard
                             </button>
                         </div>
                     </div>

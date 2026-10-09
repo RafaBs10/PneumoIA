@@ -2,9 +2,203 @@
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-  font-family: "Poppins", sans-serif;
 }
 
 body {
-  background: linear-gradient(135deg, #eff1f5, #c9d6ff);
+  margin: 0;
+  padding: 0;
+  background-color: #f4f7fb !important;
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  color: #1f2937;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Layout Principal Autenticado */
+.tela-dashboard {
+  display: flex;
+  min-height: 100vh;
+  background: #f4f7fb !important;
+  font-family: 'Segoe UI', Arial, sans-serif;
+}
+
+/* Barra Lateral Fixa */
+.barra-lateral {
+  width: 240px;
+  min-width: 240px;
+  min-height: 100vh;
+  background: linear-gradient(to bottom, #4f8dfd, #2f6fe0) !important;
+  color: #fff;
+  padding: 25px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  box-shadow: 2px 0 10px rgba(0, 0, 0, 0.05);
+}
+
+.marca-lateral {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+}
+
+.logo-img-lateral {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #fff;
+  object-fit: cover;
+}
+
+.titulo-lateral {
+  font-size: 18px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.destaque-claro {
+  color: #dbe9ff;
+}
+
+.menu-lateral {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.item-menu {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  color: #eaf1ff !important;
+  text-decoration: none !important;
+  font-size: 14px;
+  font-weight: 500;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.item-menu:hover {
+  background: rgba(255, 255, 255, 0.15) !important;
+  color: #fff !important;
+}
+
+.item-menu-ativo {
+  background: #fff !important;
+  color: #2f6fe0 !important;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.icone-menu {
+  width: 20px;
+  text-align: center;
+  font-size: 16px;
+}
+
+/* Conteudo Principal */
+.conteudo-principal {
+  flex: 1;
+  padding: 28px 36px;
+  background: #f4f7fb !important;
+  min-width: 0;
+}
+
+/* Cabeçalho Unificado */
+.cabecalho-dashboard,
+.cabecalho-novoexame,
+.cabecalho-historico {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #fff;
+  border-radius: 8px;
+  border-left: 6px solid #2f6fe0;
+  padding: 16px 22px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+  margin-bottom: 20px;
+}
+
+.titulo-pagina {
+  font-size: 20px;
+  font-weight: 600;
+  color: #1f2937;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+
+.area-usuario-header {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.usuario-logado {
+  color: #2f6fe0;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.btn-logout-header {
+  padding: 6px 14px;
+  background: transparent;
+  border: 1px solid #ef4444;
+  color: #ef4444;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-logout-header:hover {
+  background: #ef4444;
+  color: #fff;
+}
+
+/* Badges de Resultado de IA */
+.resultado {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.resultado-normal {
+  background: #e3f9ec;
+  color: #16a34a;
+}
+
+.resultado-suspeito {
+  background: #fff4e0;
+  color: #d97706;
+}
+
+.resultado-critico {
+  background: #fdeaea;
+  color: #dc2626;
+}
+
+/* Botão de Ver Laudo nas tabelas */
+.btn-ver-laudo {
+  background-color: #2f6fe0;
+  color: #ffffff !important;
+  border: none;
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease;
+  text-decoration: none !important;
+  display: inline-block;
+}
+
+.btn-ver-laudo:hover {
+  background-color: #2559b8;
+  color: #ffffff !important;
 }

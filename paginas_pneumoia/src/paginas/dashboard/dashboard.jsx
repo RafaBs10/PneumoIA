@@ -48,6 +48,23 @@ export default function Dashboard() {
         return 'resultado resultado-suspeito';
     }
 
+    function verLaudo(exame) {
+        navegar('/resultado', {
+            state: {
+                resultado: {
+                    resultado: exame.resultado_ia,
+                    confianca: exame.confianca_resultado,
+                    subtipo: exame.subtipo_ia,
+                    confianca_subtipo: exame.confianca_subtipo
+                },
+                previewUrl: exame.imagem_url,
+                idPaciente: exame.codigo_exame_temp,
+                nomePaciente: exame.nome_paciente_temp,
+                dataExame: new Date(exame.data_exame).toLocaleString('pt-BR')
+            }
+        });
+    }
+
     return (
         <div className="tela-dashboard">
             <aside className="barra-lateral">
@@ -72,11 +89,16 @@ export default function Dashboard() {
             <main className="conteudo-principal">
                 <header className="cabecalho-dashboard">
                     <h1 className="titulo-pagina">
-                        <span className="icone-pulmao"> <img src="src/assets/PneumoIA.png" alt="Logo PneumoIA" className="logo-img-lateral" /></span> Dashboard
+                        <span className="icone-pulmao">
+                            <img src="src/assets/PneumoIA.png" alt="Logo PneumoIA" className="logo-img-lateral" />
+                        </span>
+                        Dashboard
                     </h1>
-                    <div style={{display: 'flex', alignItems: 'center', gap: '15px'}}>
+                    <div className="area-usuario-header">
                         <span className="usuario-logado">Dr(a). {medicoNome}</span>
-                        <button onClick={handleLogout} style={{padding: '5px 10px', background: 'transparent', border: '1px solid #ff4d4d', color: '#ff4d4d', borderRadius: '5px', cursor: 'pointer'}}>Sair</button>
+                        <button onClick={handleLogout} className="btn-logout-header" title="Encerrar sessão">
+                            Sair
+                        </button>
                     </div>
                 </header>
 
@@ -104,7 +126,7 @@ export default function Dashboard() {
                     <div className="cabecalho-secao-dashboard">
                         <h2 className="titulo-secao">Últimos Exames</h2>
                         <Link to="/historico" className="link-historico-dashboard">
-                            Ver histórico completo
+                            Ver histórico completo →
                         </Link>
                     </div>
 
@@ -116,21 +138,33 @@ export default function Dashboard() {
                                     <th>Data e Hora</th>
                                     <th>Diagnóstico IA</th>
                                     <th>Confiança</th>
+                                    <th>Ação</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {examesRecentes.length === 0 ? (
-                                    <tr><td colSpan="4" style={{textAlign: 'center', padding: '20px'}}>Nenhum exame realizado ainda.</td></tr>
+                                    <tr>
+                                        <td colSpan="5" style={{ textAlign: 'center', padding: '24px', color: '#6b7280' }}>
+                                            Nenhum exame realizado ainda. Clique em "Novo Exame" para começar.
+                                        </td>
+                                    </tr>
                                 ) : (
                                     examesRecentes.map(function (exame) {
                                         const dataFormatada = new Date(exame.data_exame).toLocaleString('pt-BR');
-                                        
-                                        // A IA já devolve algo como 96.21. Então basta fixar as casas decimais e adicionar o %
-                                        const confianca = exame.confianca_resultado ? Number(exame.confianca_resultado).toFixed(1) + '%' : 'N/A';
+                                        const confianca = exame.confianca_resultado
+                                            ? Number(exame.confianca_resultado).toFixed(1) + '%'
+                                            : 'N/A';
                                         
                                         return (
                                             <tr key={exame.id}>
-                                                <td>{exame.nome_paciente_temp || exame.codigo_exame_temp || 'Não informado'}</td>
+                                                <td>
+                                                    <strong>{exame.nome_paciente_temp || 'Não informado'}</strong>
+                                                    {exame.codigo_exame_temp && (
+                                                        <span style={{ display: 'block', fontSize: '12px', color: '#6b7280' }}>
+                                                            ID: {exame.codigo_exame_temp}
+                                                        </span>
+                                                    )}
+                                                </td>
                                                 <td>{dataFormatada}</td>
                                                 <td>
                                                     <span className={classeResultado(exame.resultado_ia)}>
@@ -138,6 +172,15 @@ export default function Dashboard() {
                                                     </span>
                                                 </td>
                                                 <td>{confianca}</td>
+                                                <td>
+                                                    <button
+                                                        className="btn-ver-laudo"
+                                                        onClick={() => verLaudo(exame)}
+                                                        title="Ver laudo completo e imagem"
+                                                    >
+                                                        Ver Laudo
+                                                    </button>
+                                                </td>
                                             </tr>
                                         );
                                     })

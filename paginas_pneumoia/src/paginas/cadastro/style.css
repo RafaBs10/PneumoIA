@@ -5,10 +5,7 @@
   box-sizing: border-box;
 }
 
-/* pinta fundo da pagina */
-body {
-  background-color: #f2f4f8; 
-}
+
 
 /* funco com cor cinza bem claro */
 .tela-fundo {
