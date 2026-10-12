@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
+import logoPneumoIA from '../../assets/PneumoIA.png';
 import './style.css';
 
 export default function LoginPneumoIA() {
@@ -10,37 +11,49 @@ export default function LoginPneumoIA() {
     const [erro, setErro] = useState(null);
     const [carregando, setCarregando] = useState(false);
 
-    async function handleLogin(e) {
-        e.preventDefault();
+    // Função responsável por autenticar o usuário no Supabase
+    async function realizarLogin(evento) {
+        evento.preventDefault();
         setErro(null);
-        
+
+        // Validação básica dos campos obrigatórios
         if (!email || !senha) {
-            return setErro("Preencha email e senha.");
+            setErro("Preencha email e senha.");
+            return;
         }
 
         setCarregando(true);
-        const { data, error } = await supabase.auth.signInWithPassword({
+
+        const { data: dadosResposta, error: erroSupabase } = await supabase.auth.signInWithPassword({
             email: email,
             password: senha,
         });
 
-        if (error) {
-            // Se for erro de email não confirmado, a mensagem será em inglês, mas ajuda a entender o problema
-            if (error.message.includes('Email not confirmed')) {
+        if (erroSupabase) {
+            if (erroSupabase.message.includes('Email not confirmed')) {
                 setErro("Confirme seu email antes de fazer login! (Ou desative a confirmação no Supabase)");
+            } else if (erroSupabase.message) {
+                setErro(erroSupabase.message);
             } else {
-                setErro(error.message || "Credenciais inválidas. Tente novamente.");
+                setErro("Credenciais inválidas. Tente novamente.");
             }
         } else {
             navegar('/dashboard');
         }
+
         setCarregando(false);
+    }
+
+    // Define o texto do botão com if/else explícito em vez de operador ternário
+    let textoDoBotao = 'ENTRAR';
+    if (carregando) {
+        textoDoBotao = 'ENTRANDO...';
     }
 
     return (
         <div className="tela-fundo">
             <header className="cabecalho">
-                  <img src="src/assets/PneumoIA.png" alt="Logo PneumoIA" className="logo-img" />
+                <img src={logoPneumoIA} alt="Logo PneumoIA" className="logo-img" />
                 <h1 className="titulo">Pneumo<span className="destaque-azul">IA</span></h1>
             </header>
 
@@ -49,18 +62,28 @@ export default function LoginPneumoIA() {
                     <div className="grupo-input">
                         <label>EMAIL:</label>
                         <div className="input-com-icone">
-                            <input type="email" placeholder="seuemail@hospital.com" value={email} onChange={e => setEmail(e.target.value)} />
+                            <input
+                                type="email"
+                                placeholder="seuemail@hospital.com"
+                                value={email}
+                                onChange={function (evento) { setEmail(evento.target.value); }}
+                            />
                         </div>
                     </div>
 
                     <div className="grupo-input">
                         <label>SENHA:</label>
                         <div className="input-com-icone">
-                            <input type="password" placeholder="••••••••" value={senha} onChange={e => setSenha(e.target.value)} />
+                            <input
+                                type="password"
+                                placeholder="••••••••"
+                                value={senha}
+                                onChange={function (evento) { setSenha(evento.target.value); }}
+                            />
                         </div>
                     </div>
 
-                    {erro && <p style={{color: '#ffb3b3', marginTop: '10px'}}>{erro}</p>}
+                    {erro && <p style={{ color: '#ffb3b3', marginTop: '10px' }}>{erro}</p>}
 
                     <div className="rodape-login">
                         <div className="checkboxes">
@@ -69,8 +92,8 @@ export default function LoginPneumoIA() {
 
                         <div className="acoes-direita">
                             <a href="#" className="link-esqueci">Esqueci a senha</a>
-                            <button className="btn-cadastrar" onClick={handleLogin} disabled={carregando}>
-                                {carregando ? 'ENTRANDO...' : 'ENTRAR'}
+                            <button className="btn-cadastrar" onClick={realizarLogin} disabled={carregando}>
+                                {textoDoBotao}
                             </button>
                         </div>
                     </div>

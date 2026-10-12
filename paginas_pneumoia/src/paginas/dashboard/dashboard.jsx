@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { dadosResultado } from '../../lib/exames';
 import { guardarResultado } from '../../lib/rascunhos';
+import logoPneumoIA from '../../assets/PneumoIA.png';
 import './style.css';
 
 export default function Dashboard() {
@@ -12,57 +13,75 @@ export default function Dashboard() {
     const [usuarioId, setUsuarioId] = useState('');
     const navegar = useNavigate();
 
-    useEffect(() => {
-        carregarDados();
+    useEffect(function () {
+        carregarDadosDoBanco();
     }, []);
 
-    async function carregarDados() {
-        const { data: { user } } = await supabase.auth.getUser();
-        
-        if (!user) {
+    // Busca os dados do usuário autenticado e a lista de exames no Supabase
+    async function carregarDadosDoBanco() {
+        const { data: respostaAuth } = await supabase.auth.getUser();
+        const usuarioLogado = respostaAuth?.user;
+
+        if (!usuarioLogado) {
             navegar('/login');
             return;
         }
 
-        // Pega o nome do metadata (que salvamos no cadastro) ou o email
-        setMedicoNome(user.user_metadata?.nome || user.email);
-        setUsuarioId(user.id);
+        // Recupera o nome salvo no cadastro ou usa o e-mail como identificador
+        let nomeExibicao = usuarioLogado.email;
+        if (usuarioLogado.user_metadata && usuarioLogado.user_metadata.nome) {
+            nomeExibicao = usuarioLogado.user_metadata.nome;
+        }
 
-        // Busca os exames deste médico no banco
-        const { data: exames, error } = await supabase
+        setMedicoNome(nomeExibicao);
+        setUsuarioId(usuarioLogado.id);
+
+        // Busca no banco os exames vinculados a este médico
+        const { data: examesEncontrados, error: erroConsulta } = await supabase
             .from('exames')
             .select('*')
-            .eq('medico_id', user.id)
+            .eq('medico_id', usuarioLogado.id)
             .order('data_exame', { ascending: false });
 
-        if (exames) {
-            setTotalExames(exames.length);
-            setExamesRecentes(exames.slice(0, 5)); // Mostra só os 5 últimos
+        if (examesEncontrados) {
+            setTotalExames(examesEncontrados.length);
+            setExamesRecentes(examesEncontrados.slice(0, 5)); // Exibe apenas os 5 mais recentes
         }
     }
 
-    async function handleLogout() {
+    // Encerra a sessão do usuário atual
+    async function fazerLogout() {
         await supabase.auth.signOut();
         navegar('/login');
     }
 
-    function classeResultado(resultado) {
-        if (resultado === 'NORMAL' || resultado === 'Normal') return 'resultado resultado-normal';
-        if (resultado === 'PNEUMONIA' || resultado === 'Pneumonia') return 'resultado resultado-critico';
+    // Retorna a classe CSS adequada para pintar o resultado (verde, vermelho ou amarelo)
+    function obterClasseEstiloDoResultado(resultado) {
+        if (resultado === 'NORMAL' || resultado === 'Normal') {
+            return 'resultado resultado-normal';
+        }
+        if (resultado === 'PNEUMONIA' || resultado === 'Pneumonia') {
+            return 'resultado resultado-critico';
+        }
         return 'resultado resultado-suspeito';
     }
 
-    async function verLaudo(exame) {
-        const dados = dadosResultado(exame);
-        try { await guardarResultado(usuarioId, dados); } catch { /* Recuperação local é opcional para abrir o exame. */ }
-        navegar(`/resultado?exame=${encodeURIComponent(dados.chaveExame)}`, { state: dados });
+    // Abre a tela de resultado com os dados do exame selecionado
+    async function abrirDetalhesDoLaudo(exame) {
+        const dadosDoExame = dadosResultado(exame);
+        try {
+            await guardarResultado(usuarioId, dadosDoExame);
+        } catch {
+            // A gravação em rascunho local é opcional; o laudo abre normalmente
+        }
+        navegar(`/resultado?exame=${encodeURIComponent(dadosDoExame.chaveExame)}`, { state: dadosDoExame });
     }
 
     return (
         <div className="tela-dashboard">
             <aside className="barra-lateral">
                 <Link to="/dashboard" className="marca-lateral" style={{ textDecoration: 'none' }}>
-                    <img src="src/assets/PneumoIA.png" alt="Logo PneumoIA" className="logo-img-lateral" />
+                    <img src={logoPneumoIA} alt="Logo PneumoIA" className="logo-img-lateral" />
                     <span className="titulo-lateral">Pneumo<span className="destaque-claro">IA</span></span>
                 </Link>
 
@@ -83,13 +102,13 @@ export default function Dashboard() {
                 <header className="cabecalho-dashboard">
                     <h1 className="titulo-pagina">
                         <span className="icone-pulmao">
-                            <img src="src/assets/PneumoIA.png" alt="Logo PneumoIA" className="logo-img-lateral" />
+                            <img src={logoPneumoIA} alt="Logo PneumoIA" className="logo-img-lateral" />
                         </span>
                         Dashboard
                     </h1>
                     <div className="area-usuario-header">
                         <span className="usuario-logado">Dr(a). {medicoNome}</span>
-                        <button onClick={handleLogout} className="btn-logout-header" title="Encerrar sessão">
+                        <button onClick={fazerLogout} className="btn-logout-header" title="Encerrar sessão">
                             Sair
                         </button>
                     </div>
@@ -99,7 +118,7 @@ export default function Dashboard() {
 
                 <section className="cartoes-resumo">
                     <div className="cartao">
-                        <img src="src/assets/PneumoIA.png" alt="Logo PneumoIA" className="logo-img-lateral" />
+                        <img src={logoPneumoIA} alt="Logo PneumoIA" className="logo-img-lateral" />
                         <div className="cartao-texto">
                             <span className="cartao-label">Total de Exames Realizados</span>
                             <span className="cartao-numero">{totalExames}</span>
@@ -135,49 +154,64 @@ export default function Dashboard() {
                                 </tr>
                             </thead>
                             <tbody>
-                                {examesRecentes.length === 0 ? (
+                                {examesRecentes.length === 0 && (
                                     <tr>
                                         <td colSpan="5" style={{ textAlign: 'center', padding: '24px', color: '#6b7280' }}>
                                             Nenhum exame realizado ainda. Clique em "Novo Exame" para começar.
                                         </td>
                                     </tr>
-                                ) : (
-                                    examesRecentes.map(function (exame) {
-                                        const dataFormatada = new Date(exame.data_exame).toLocaleString('pt-BR');
-                                        const confianca = exame.confianca_resultado
-                                            ? Number(exame.confianca_resultado).toFixed(1) + '%'
-                                            : 'N/A';
-                                        
-                                        return (
-                                            <tr key={exame.id}>
-                                                <td>
-                                                    <strong>{exame.nome_paciente_temp || 'Não informado'}</strong>
-                                                    {exame.codigo_exame_temp && (
-                                                        <span style={{ display: 'block', fontSize: '12px', color: '#6b7280' }}>
-                                                            ID: {exame.codigo_exame_temp}
-                                                        </span>
-                                                    )}
-                                                </td>
-                                                <td>{dataFormatada}</td>
-                                                <td>
-                                                    <span className={classeResultado(exame.resultado_ia)}>
-                                                        {exame.resultado_ia} {exame.subtipo_ia && `- ${exame.subtipo_ia}`}
-                                                    </span>
-                                                </td>
-                                                <td>{confianca}</td>
-                                                <td>
-                                                    <button
-                                                        className="btn-ver-laudo"
-                                                        onClick={() => verLaudo(exame)}
-                                                        title="Ver laudo completo e imagem"
-                                                    >
-                                                        Ver Laudo
-                                                    </button>
-                                                </td>
-                                            </tr>
-                                        );
-                                    })
                                 )}
+
+                                {examesRecentes.length > 0 && examesRecentes.map(function (exame) {
+                                    const dataFormatada = new Date(exame.data_exame).toLocaleString('pt-BR');
+
+                                    // Formatação explícita da porcentagem de confiança
+                                    let textoConfianca = 'N/A';
+                                    if (exame.confianca_resultado) {
+                                        textoConfianca = Number(exame.confianca_resultado).toFixed(1) + '%';
+                                    }
+
+                                    // Formatação explícita do nome do paciente
+                                    let nomeExibicaoPaciente = 'Não informado';
+                                    if (exame.nome_paciente_temp) {
+                                        nomeExibicaoPaciente = exame.nome_paciente_temp;
+                                    }
+
+                                    // Formatação explícita do texto do diagnóstico
+                                    let textoDiagnostico = exame.resultado_ia;
+                                    if (exame.subtipo_ia) {
+                                        textoDiagnostico = exame.resultado_ia + ' - ' + exame.subtipo_ia;
+                                    }
+
+                                    return (
+                                        <tr key={exame.id}>
+                                            <td>
+                                                <strong>{nomeExibicaoPaciente}</strong>
+                                                {exame.codigo_exame_temp && (
+                                                    <span style={{ display: 'block', fontSize: '12px', color: '#6b7280' }}>
+                                                        ID: {exame.codigo_exame_temp}
+                                                    </span>
+                                                )}
+                                            </td>
+                                            <td>{dataFormatada}</td>
+                                            <td>
+                                                <span className={obterClasseEstiloDoResultado(exame.resultado_ia)}>
+                                                    {textoDiagnostico}
+                                                </span>
+                                            </td>
+                                            <td>{textoConfianca}</td>
+                                            <td>
+                                                <button
+                                                    className="btn-ver-laudo"
+                                                    onClick={function () { abrirDetalhesDoLaudo(exame); }}
+                                                    title="Ver laudo completo e imagem"
+                                                >
+                                                    Ver Laudo
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
                             </tbody>
                         </table>
                     </div>
