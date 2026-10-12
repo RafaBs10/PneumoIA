@@ -139,3 +139,84 @@
 .botao-novo-exame:hover {
     background: #2559b8;
 }
+
+.dados-relatorio {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding-top: 4px;
+}
+
+.dados-relatorio h2 {
+    font-size: 16px;
+    color: #1f2937;
+    margin: 0 0 8px;
+}
+
+.dados-relatorio label {
+    font-size: 13px;
+    font-weight: 500;
+    color: #374151;
+    margin-top: 4px;
+}
+
+.dados-relatorio input,
+.dados-relatorio textarea {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid #a7b3c2;
+    border-radius: 6px;
+    padding: 10px 12px;
+    font: inherit;
+    font-size: 14px;
+    color: #1f2937;
+    background: #fff;
+}
+
+.dados-relatorio textarea { resize: vertical; min-height: 86px; }
+.dados-relatorio input::placeholder,
+.dados-relatorio textarea::placeholder { color: #5b6878; }
+
+.dados-relatorio input:focus-visible,
+.dados-relatorio textarea:focus-visible,
+.botao-gerar-pdf:focus-visible {
+    outline: 3px solid #2f6fe0;
+    outline-offset: 3px;
+}
+
+.botao-gerar-pdf:disabled {
+    background: #54677e;
+    cursor: not-allowed;
+}
+
+.relatorio-mensagem { font-size: 13px; line-height: 1.5; color: #374151; margin: 0; }
+.relatorio-mensagem:empty { display: none; }
+.relatorio-erro { color: #a32323; }
+
+@media (max-width: 1000px) {
+    .cartao-resultado { flex-direction: column; gap: 24px; }
+    .resultado-dados { width: 100%; min-width: 0; }
+}
+
+@media (max-width: 600px) {
+    .cartao-resultado { padding: 16px; }
+}
+
+@media (max-width: 768px) {
+    .pagina-resultado { flex-direction: column; }
+    .pagina-resultado .barra-lateral {
+        width: 100%;
+        min-height: 0;
+        height: auto;
+        box-sizing: border-box;
+        padding: 16px;
+        gap: 14px;
+    }
+    .pagina-resultado .menu-lateral { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+    .pagina-resultado .item-menu { padding: 10px; font-size: 13px; }
+    .pagina-resultado .conteudo-principal { min-width: 0; padding: 16px; }
+    .pagina-resultado .cabecalho-novoexame { flex-wrap: wrap; gap: 12px; padding: 16px; }
+    .pagina-resultado .titulo-pagina { font-size: 20px; }
+    .pagina-resultado .area-usuario-header { flex-wrap: wrap; }
+    .pagina-resultado .resultado-info-valor { overflow-wrap: anywhere; }
+}

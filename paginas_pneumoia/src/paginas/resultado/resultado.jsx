@@ -8,12 +8,20 @@ export default function Resultado() {
     const { state } = useLocation();
     const navegar = useNavigate();
     const [medicoNome, setMedicoNome] = useState('Carregando...');
+    const [medicoRelatorio, setMedicoRelatorio] = useState('');
+    const [crmRelatorio, setCrmRelatorio] = useState('');
+    const [instituicaoRelatorio, setInstituicaoRelatorio] = useState('');
+    const [observacoesRelatorio, setObservacoesRelatorio] = useState('');
+    const [gerandoPdf, setGerandoPdf] = useState(false);
+    const [erroPdf, setErroPdf] = useState('');
+    const [statusPdf, setStatusPdf] = useState('');
 
     useEffect(() => {
         async function obterUsuario() {
             const { data: { user } } = await supabase.auth.getUser();
             if (user) {
                 setMedicoNome(user.user_metadata?.nome || user.email);
+                setMedicoRelatorio((atual) => atual || user.user_metadata?.nome || '');
             }
         }
         obterUsuario();
@@ -26,7 +34,7 @@ export default function Resultado() {
 
     if (!state || !state.resultado) {
         return (
-            <div className="tela-dashboard">
+            <div className="tela-dashboard pagina-resultado">
                 <aside className="barra-lateral">
                     <Link to="/dashboard" className="marca-lateral" style={{ textDecoration: 'none' }}>
                         <img src="src/assets/PneumoIA.png" alt="Logo PneumoIA" className="logo-img-lateral" />
@@ -58,6 +66,31 @@ export default function Resultado() {
 
     const { resultado, previewUrl, idPaciente, nomePaciente, dataExame } = state;
 
+    async function gerarPdf() {
+        if (gerandoPdf) return;
+        setErroPdf('');
+        setStatusPdf('');
+        if (!medicoRelatorio.trim()) {
+            setErroPdf('Informe o nome do médico nos dados do relatório.');
+            return;
+        }
+        setGerandoPdf(true);
+        try {
+            const { baixarRelatorioPdf } = await import('../../lib/relatorioPdf.js');
+            await baixarRelatorioPdf({
+                nomePaciente, idExame: idPaciente, dataExame, resultado,
+                imagemUrl: previewUrl, medicoNome: medicoRelatorio,
+                crm: crmRelatorio, instituicao: instituicaoRelatorio,
+                observacoes: observacoesRelatorio,
+            });
+            setStatusPdf('PDF gerado. Confira o arquivo nos downloads do navegador.');
+        } catch (erro) {
+            setErroPdf(erro.message || 'Não foi possível gerar o PDF. Tente novamente.');
+        } finally {
+            setGerandoPdf(false);
+        }
+    }
+
     function textoResultado() {
         if (resultado.resultado === 'NORMAL') return 'Pulmão Normal';
         if (resultado.subtipo) {
@@ -75,7 +108,7 @@ export default function Resultado() {
     const confiancaSubtipoNum = resultado.confianca_subtipo ? Number(resultado.confianca_subtipo) : 0;
 
     return (
-        <div className="tela-dashboard">
+        <div className="tela-dashboard pagina-resultado">
             <aside className="barra-lateral">
                 <Link to="/dashboard" className="marca-lateral" style={{ textDecoration: 'none' }}>
                     <img src="src/assets/PneumoIA.png" alt="Logo PneumoIA" className="logo-img-lateral" />
@@ -170,7 +203,33 @@ export default function Resultado() {
                             )}
                         </div>
 
+                        <section className="dados-relatorio" aria-labelledby="titulo-dados-relatorio">
+                            <h2 id="titulo-dados-relatorio">Dados do relatório</h2>
+                            <label htmlFor="relatorio-medico">Nome do médico</label>
+                            <input id="relatorio-medico" value={medicoRelatorio} maxLength={120}
+                                onChange={(e) => setMedicoRelatorio(e.target.value)} disabled={gerandoPdf}
+                                autoComplete="name" required />
+                            <label htmlFor="relatorio-crm">CRM / UF (opcional)</label>
+                            <input id="relatorio-crm" value={crmRelatorio} maxLength={40}
+                                onChange={(e) => setCrmRelatorio(e.target.value)} disabled={gerandoPdf}
+                                placeholder="Ex.: 123456 / MG" />
+                            <label htmlFor="relatorio-instituicao">Instituição (opcional)</label>
+                            <input id="relatorio-instituicao" value={instituicaoRelatorio} maxLength={120}
+                                onChange={(e) => setInstituicaoRelatorio(e.target.value)} disabled={gerandoPdf} />
+                            <label htmlFor="relatorio-observacoes">Observações médicas (opcional)</label>
+                            <textarea id="relatorio-observacoes" value={observacoesRelatorio} maxLength={3000}
+                                onChange={(e) => setObservacoesRelatorio(e.target.value)} disabled={gerandoPdf}
+                                rows={3} placeholder="Registre suas observações para incluir no PDF." />
+                        </section>
+
                         <div className="resultado-acoes">
+                            <button className="botao-novo-exame botao-gerar-pdf" type="button"
+                                onClick={gerarPdf} disabled={gerandoPdf || !previewUrl} aria-busy={gerandoPdf}>
+                                {gerandoPdf ? 'Gerando PDF...' : 'Gerar PDF'}
+                            </button>
+                            {!previewUrl && <p className="relatorio-mensagem">A radiografia precisa estar disponível para gerar o PDF.</p>}
+                            {erroPdf && <p className="relatorio-mensagem relatorio-erro" role="alert">{erroPdf}</p>}
+                            <p className="relatorio-mensagem" role="status" aria-live="polite">{statusPdf}</p>
                             <button className="botao-novo-exame" onClick={function () { navegar('/novo-exame'); }}>
                                 + Realizar Novo Exame
                             </button>
