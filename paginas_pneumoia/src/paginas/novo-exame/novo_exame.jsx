@@ -25,6 +25,8 @@ export default function NovoExame() {
     const ocupado = useRef(false);
     const ativo = useRef(true);
     const requisicao = useRef(null);
+    const cancelamentoSolicitado = useRef(false);
+    const etapaAtual = useRef('');
     const inputRef = useRef(null);
     const navegar = useNavigate();
 
@@ -101,7 +103,7 @@ export default function NovoExame() {
         pendente.current = { operacaoId: crypto.randomUUID() };
         setImagemSelecionada(arquivo);
         setErro(null);
-        setEtapa('');
+        mudarEtapa('');
         preservar(arquivo);
     }
 
@@ -114,6 +116,20 @@ export default function NovoExame() {
         if (e.dataTransfer.files[0]) selecionarImagem(e.dataTransfer.files[0]);
     }
 
+    function mudarEtapa(valor) {
+        etapaAtual.current = valor;
+        setEtapa(valor);
+    }
+
+    function cancelarAnalise() {
+        if (!ocupado.current || !['envio', 'analise'].includes(etapaAtual.current)) return;
+        cancelamentoSolicitado.current = true;
+        requisicao.current?.abort();
+        setErro(null);
+        setMensagemRascunho('Análise cancelada. O formulário e a imagem foram mantidos.');
+        mudarEtapa('');
+    }
+
     async function enviarImagem() {
         if (ocupado.current || restaurando) return;
         if (!imagemSelecionada) {
@@ -122,12 +138,13 @@ export default function NovoExame() {
         }
         if (!usuarioId) { setErro('Entre novamente para analisar o exame.'); return; }
         ocupado.current = true;
+        cancelamentoSolicitado.current = false;
         setCarregando(true);
         setErro(null);
         try {
             if (!pendente.current.operacaoId) pendente.current.operacaoId = crypto.randomUUID();
             if (!pendente.current.dados) {
-                setEtapa('envio');
+                mudarEtapa('envio');
                 const formData = new FormData();
                 formData.append('arquivo', imagemSelecionada);
                 pendente.current.dados = await new Promise((resolve, reject) => {
@@ -136,7 +153,7 @@ export default function NovoExame() {
                     xhr.open('POST', API_URL);
                     xhr.responseType = 'json';
                     xhr.timeout = 180000;
-                    xhr.upload.onload = () => { if (ativo.current) setEtapa('analise'); };
+                    xhr.upload.onload = () => { if (ativo.current && !cancelamentoSolicitado.current) mudarEtapa('analise'); };
                     xhr.onload = () => {
                         if (xhr.status >= 200 && xhr.status < 300 && ['NORMAL', 'PNEUMONIA'].includes(xhr.response?.resultado)) {
                             resolve(xhr.response);
@@ -149,10 +166,10 @@ export default function NovoExame() {
                 });
                 await preservar();
             }
-            if (!ativo.current) return;
+            if (!ativo.current || cancelamentoSolicitado.current) return;
             const dados = pendente.current.dados;
             if (!pendente.current.imagemUrl) {
-                setEtapa('imagem');
+                mudarEtapa('imagem');
                 if (!pendente.current.fileName) {
                     const nomeSeguro = imagemSelecionada.name.replace(/[^a-zA-Z0-9._-]/g, '_');
                     pendente.current.fileName = `${pendente.current.operacaoId}_${nomeSeguro}`;
@@ -168,7 +185,7 @@ export default function NovoExame() {
                 await preservar();
             }
             if (!ativo.current) return;
-            setEtapa('registro');
+            mudarEtapa('registro');
             // Mantém os campos e a estrutura já usados pelo Supabase, sem alterar o banco.
             const { error: dbError } = await supabase
                 .from('exames')
@@ -205,7 +222,7 @@ export default function NovoExame() {
             } catch { /* O exame está salvo; falha local não deve repetir o envio ao banco. */ }
             if (ativo.current) navegar(`/resultado?exame=${encodeURIComponent(resultadoSalvo.chaveExame)}`, { state: resultadoSalvo });
         } catch (e) {
-            if (ativo.current) setErro(e.message || 'Não foi possível concluir o exame. Tente novamente.');
+            if (ativo.current && !cancelamentoSolicitado.current) setErro(e.message || 'Não foi possível concluir o exame. Tente novamente.');
         } finally {
             ocupado.current = false;
             requisicao.current = null;
@@ -282,7 +299,13 @@ export default function NovoExame() {
 
                     <div className="coluna-imagem">
                         <h2 className="titulo-coluna">Imagem raio-X</h2>
-                        <p className="formatos-suportados">Formatos suportados: PNG, JPG, JPEG</p>
+                        <p className="formatos-suportados">Formatos suportados: PNG, JPG, JPEG. Limite: 25 MB.</p>
+                        {imagemSelecionada && <p className="mensagem-rascunho">
+                            {imagemSelecionada.name} — {(imagemSelecionada.size / (1024 * 1024)).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} MB
+                        </p>}
+                        {imagemSelecionada?.size > 5 * 1024 * 1024 && <p className="aviso-imagem-grande" role="note">
+                            Imagem grande: o envio pode demorar mais. O arquivo será enviado sem reduzir a qualidade.
+                        </p>}
                         <div
                             className="area-upload"
                             onClick={function () { if (!carregando && !restaurando) inputRef.current.click(); }}
@@ -323,6 +346,11 @@ export default function NovoExame() {
                             <button className="botao-upload" onClick={enviarImagem} disabled={carregando || restaurando} aria-busy={carregando}>
                                 {carregando ? 'Processando...' : erro ? 'Tentar novamente' : 'Analisar'}
                             </button>
+                            {carregando && <button className="botao-cancelar-analise" type="button" onClick={cancelarAnalise}
+                                disabled={!['envio', 'analise'].includes(etapa)}
+                                title={['envio', 'analise'].includes(etapa) ? 'Interromper envio ou espera pela análise' : 'O salvamento já está em andamento'}>
+                                Cancelar análise
+                            </button>}
                         </div>
                     </div>
                 </section>

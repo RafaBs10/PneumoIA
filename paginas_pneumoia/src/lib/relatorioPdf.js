@@ -197,3 +197,36 @@ export async function baixarRelatorioPdf(dados) {
     const pdf = await montarRelatorioPdf({ ...dados, imagem });
     await pdf.save(nomeArquivoRelatorio(dados.idExame), { returnPromise: true });
 }
+
+export async function baixarRelatoriosEmLote(relatorios, onProgress = () => {}) {
+    if (!relatorios.length) throw new Error('Selecione pelo menos um exame.');
+    const { default: JSZip } = await import('jszip');
+    const zip = new JSZip();
+    const falhas = [];
+    let gerados = 0;
+    for (let indice = 0; indice < relatorios.length; indice++) {
+        const dados = relatorios[indice];
+        onProgress(indice + 1, relatorios.length);
+        try {
+            const imagem = await carregarImagemRelatorio(dados.imagemUrl);
+            const pdf = await montarRelatorioPdf({ ...dados, imagem });
+            const nome = `${String(indice + 1).padStart(3, '0')}-${nomeArquivoRelatorio(dados.idExame)}`;
+            zip.file(nome, pdf.output('arraybuffer'));
+            gerados++;
+        } catch (erro) {
+            falhas.push(`${texto(dados.idExame, 'Exame sem identificação')}: ${erro.message}`);
+        }
+    }
+    if (!gerados) throw new Error(`Não foi possível gerar os PDFs. ${falhas.join(' ')}`);
+    if (falhas.length) zip.file('exames-nao-gerados.txt', falhas.join('\n'));
+    const arquivo = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+    const url = URL.createObjectURL(arquivo);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'PneumoIA-relatorios.zip';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    return { gerados, falhas };
+}

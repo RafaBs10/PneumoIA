@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
-import { guardarResultado, restaurarResultado, lerRelatorioLocal, salvarRelatorioLocal } from '../../lib/rascunhos';
+import { guardarResultado, restaurarResultado, lerRelatorioLocal, salvarRelatorioLocal,
+    lerPreferenciasLocais, salvarPreferenciasLocais } from '../../lib/rascunhos';
+import RadiografiaZoom from '../../componentes/RadiografiaZoom';
 import '../dashboard/style.css';
 import './style.css';
 
@@ -52,8 +54,10 @@ export default function Resultado() {
                 }
                 setDadosExame(dados);
                 const salvos = lerRelatorioLocal(user.id, dados.chaveRelatorio || dados.previewUrl || dados.chaveExame);
-                const campos = { medicoNome: salvos?.medicoNome ?? user.user_metadata?.nome ?? '',
-                    crm: salvos?.crm ?? '', instituicao: salvos?.instituicao ?? '', observacoes: salvos?.observacoes ?? '' };
+                const medicoSalvo = lerPreferenciasLocais(user.id, 'medico') || {};
+                const campos = { medicoNome: salvos?.medicoNome ?? medicoSalvo.medicoNome ?? user.user_metadata?.nome ?? '',
+                    crm: salvos?.crm ?? medicoSalvo.crm ?? '', instituicao: salvos?.instituicao ?? medicoSalvo.instituicao ?? '',
+                    observacoes: salvos?.observacoes ?? '' };
                 camposRelatorio.current = campos;
                 setMedicoRelatorio(campos.medicoNome);
                 setCrmRelatorio(campos.crm);
@@ -81,6 +85,10 @@ export default function Resultado() {
         setters[campo](valor);
         try {
             salvarRelatorioLocal(usuarioId, state.chaveRelatorio || state.previewUrl || state.chaveExame, atualizados);
+            if (campo !== 'observacoes') {
+                salvarPreferenciasLocais(usuarioId, 'medico', { medicoNome: atualizados.medicoNome,
+                    crm: atualizados.crm, instituicao: atualizados.instituicao });
+            }
             setStatusObservacoes('Dados do relatório preservados neste navegador.');
         } catch (erro) {
             setStatusObservacoes(erro.message);
@@ -212,7 +220,7 @@ export default function Resultado() {
                     <div className="resultado-imagem">
                         <p className="resultado-label-imagem">Visualização Diagnóstica (Raio-X)</p>
                         {previewUrl ? (
-                            <img src={previewUrl} alt="Raio-X analisado" className="resultado-xray" />
+                            <RadiografiaZoom src={previewUrl} key={previewUrl} />
                         ) : (
                             <div style={{ height: '320px', background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', borderRadius: '8px' }}>
                                 Imagem indisponível

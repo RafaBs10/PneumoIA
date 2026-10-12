@@ -36,6 +36,15 @@ export function salvarRelatorioLocal(usuarioId, exameId, dados) {
     try { localStorage.setItem(chaveRelatorio(usuarioId, exameId), JSON.stringify(dados)); }
     catch { throw new Error('Não foi possível preservar as observações neste navegador. Confira o espaço disponível.'); }
 }
+
+export function lerPreferenciasLocais(usuarioId, tipo) {
+    try { return JSON.parse(localStorage.getItem(`${tipo}:${usuarioId}`) || 'null'); }
+    catch { return null; }
+}
+export function salvarPreferenciasLocais(usuarioId, tipo, dados) {
+    try { localStorage.setItem(`${tipo}:${usuarioId}`, JSON.stringify(dados)); }
+    catch { throw new Error('Não foi possível lembrar suas preferências neste navegador.'); }
+}
 export function chaveNovoExame(usuarioId) { return `novo:${usuarioId}`; }
 export function chaveResultado(usuarioId, exameId) { return `resultado:${usuarioId}:${exameId}`; }
 

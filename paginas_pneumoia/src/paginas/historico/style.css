@@ -118,6 +118,9 @@
 .historico-contagem, .historico-status { font-size: 13px; color: #374151; }
 .historico-status:empty { display: none; }
 .historico-erro { color: #a32323; font-size: 14px; }
+.acoes-lote, .paginacao-historico { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0; color: #374151; font-size: 13px; }
+.paginacao-historico button:disabled, .acoes-lote button:disabled { opacity: 0.6; cursor: not-allowed; }
+.tabela-historico input[type="checkbox"] { width: 17px; height: 17px; accent-color: #2f6fe0; cursor: pointer; }
 
 .resumo-historico {
     display: flex;
@@ -168,3 +171,5 @@
         flex-direction: column;
     }
 }
+
+.rotulo-selecao-pagina { display: block; font-size: 11px; font-weight: normal; margin-top: 4px; }

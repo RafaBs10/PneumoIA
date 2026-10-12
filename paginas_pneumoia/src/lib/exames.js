@@ -28,3 +28,16 @@ export function filtrarExames(exames, { busca = '', resultado = '', inicio = '',
         return true;
     });
 }
+
+export function ordenarExames(exames, ordem = 'recentes') {
+    return [...exames].sort((a, b) => {
+        if (ordem === 'paciente') {
+            return String(a.nome_paciente_temp || '').localeCompare(String(b.nome_paciente_temp || ''), 'pt-BR', { sensitivity: 'base' })
+                || String(a.id).localeCompare(String(b.id));
+        }
+        const dataA = new Date(a.data_exame).getTime() || 0;
+        const dataB = new Date(b.data_exame).getTime() || 0;
+        return (ordem === 'antigos' ? dataA - dataB : dataB - dataA)
+            || String(a.id).localeCompare(String(b.id));
+    });
+}
