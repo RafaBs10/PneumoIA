@@ -1,12 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
+import { dadosResultado } from '../../lib/exames';
+import { guardarResultado } from '../../lib/rascunhos';
 import './style.css';
 
 export default function Dashboard() {
     const [examesRecentes, setExamesRecentes] = useState([]);
     const [totalExames, setTotalExames] = useState(0);
     const [medicoNome, setMedicoNome] = useState('Carregando...');
+    const [usuarioId, setUsuarioId] = useState('');
     const navegar = useNavigate();
 
     useEffect(() => {
@@ -23,6 +26,7 @@ export default function Dashboard() {
 
         // Pega o nome do metadata (que salvamos no cadastro) ou o email
         setMedicoNome(user.user_metadata?.nome || user.email);
+        setUsuarioId(user.id);
 
         // Busca os exames deste médico no banco
         const { data: exames, error } = await supabase
@@ -48,21 +52,10 @@ export default function Dashboard() {
         return 'resultado resultado-suspeito';
     }
 
-    function verLaudo(exame) {
-        navegar('/resultado', {
-            state: {
-                resultado: {
-                    resultado: exame.resultado_ia,
-                    confianca: exame.confianca_resultado,
-                    subtipo: exame.subtipo_ia,
-                    confianca_subtipo: exame.confianca_subtipo
-                },
-                previewUrl: exame.imagem_url,
-                idPaciente: exame.codigo_exame_temp,
-                nomePaciente: exame.nome_paciente_temp,
-                dataExame: new Date(exame.data_exame).toLocaleString('pt-BR')
-            }
-        });
+    async function verLaudo(exame) {
+        const dados = dadosResultado(exame);
+        try { await guardarResultado(usuarioId, dados); } catch { /* Recuperação local é opcional para abrir o exame. */ }
+        navegar(`/resultado?exame=${encodeURIComponent(dados.chaveExame)}`, { state: dados });
     }
 
     return (

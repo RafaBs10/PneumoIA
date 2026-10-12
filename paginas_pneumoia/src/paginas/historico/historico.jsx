@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
+import { dadosResultado, filtrarExames } from '../../lib/exames';
+import { guardarResultado, lerRelatorioLocal } from '../../lib/rascunhos';
 import '../dashboard/style.css';
 import './style.css';
 
@@ -9,15 +11,23 @@ export default function Historico() {
     const [exames, setExames] = useState([]);
     const [carregando, setCarregando] = useState(true);
     const [medicoNome, setMedicoNome] = useState('Carregando...');
+    const [usuarioId, setUsuarioId] = useState('');
+    const [filtroResultado, setFiltroResultado] = useState('');
+    const [dataInicio, setDataInicio] = useState('');
+    const [dataFim, setDataFim] = useState('');
+    const [pdfEmGeracao, setPdfEmGeracao] = useState(null);
+    const [erro, setErro] = useState('');
+    const [mensagem, setMensagem] = useState('');
     const navegar = useNavigate();
 
     useEffect(() => {
-        carregarDados();
-    }, []);
-
-    async function carregarDados() {
+        let ativo = true;
+        async function carregarDados() {
         setCarregando(true);
+        setErro('');
+        try {
         const { data: { user } } = await supabase.auth.getUser();
+        if (!ativo) return;
 
         if (!user) {
             navegar('/login');
@@ -25,6 +35,7 @@ export default function Historico() {
         }
 
         setMedicoNome(user.user_metadata?.nome || user.email);
+        setUsuarioId(user.id);
 
         const { data, error } = await supabase
             .from('exames')
@@ -32,11 +43,18 @@ export default function Historico() {
             .eq('medico_id', user.id)
             .order('data_exame', { ascending: false });
 
-        if (!error && data) {
+        if (!ativo) return;
+        if (error) throw new Error('Não foi possível carregar o histórico. Confira sua conexão e atualize a página.');
+        if (data) {
             setExames(data);
         }
-        setCarregando(false);
-    }
+        } catch (falha) {
+            if (ativo) setErro(falha.message || 'Não foi possível carregar o histórico.');
+        } finally { if (ativo) setCarregando(false); }
+        }
+        carregarDados();
+        return () => { ativo = false; };
+    }, [navegar]);
 
     async function handleLogout() {
         await supabase.auth.signOut();
@@ -51,30 +69,35 @@ export default function Historico() {
         return 'resultado resultado-suspeito';
     }
 
-    function verLaudo(exame) {
-        navegar('/resultado', {
-            state: {
-                resultado: {
-                    resultado: exame.resultado_ia,
-                    confianca: exame.confianca_resultado,
-                    subtipo: exame.subtipo_ia,
-                    confianca_subtipo: exame.confianca_subtipo
-                },
-                previewUrl: exame.imagem_url,
-                idPaciente: exame.codigo_exame_temp,
-                nomePaciente: exame.nome_paciente_temp,
-                dataExame: new Date(exame.data_exame).toLocaleString('pt-BR')
-            }
-        });
+    async function verLaudo(exame) {
+        const dados = dadosResultado(exame);
+        try { await guardarResultado(usuarioId, dados); }
+        catch { /* A tela de resultado mostrará se o navegador não permite preservar dados. */ }
+        navegar(`/resultado?exame=${encodeURIComponent(dados.chaveExame)}`, { state: dados });
     }
 
-    const textoBusca = busca.trim().toLowerCase();
-    const examesFiltrados = exames.filter(function (exame) {
-        const paciente = (exame.nome_paciente_temp || '').toLowerCase();
-        const id = (exame.codigo_exame_temp || '').toLowerCase();
-        const resultado = (exame.resultado_ia || '').toLowerCase();
-        const subtipo = (exame.subtipo_ia || '').toLowerCase();
-        return paciente.includes(textoBusca) || id.includes(textoBusca) || resultado.includes(textoBusca) || subtipo.includes(textoBusca);
+    async function baixarPdf(exame) {
+        if (pdfEmGeracao !== null) return;
+        setPdfEmGeracao(exame.id);
+        setErro('');
+        setMensagem('');
+        try {
+            const campos = lerRelatorioLocal(usuarioId, exame.imagem_url || String(exame.id)) || {};
+            const { baixarRelatorioPdf } = await import('../../lib/relatorioPdf.js');
+            const dados = dadosResultado(exame);
+            await baixarRelatorioPdf({ nomePaciente: dados.nomePaciente, idExame: dados.idPaciente,
+                dataExame: dados.dataExame, resultado: dados.resultado, imagemUrl: dados.previewUrl,
+                medicoNome: campos.medicoNome || (medicoNome.includes('@') ? '' : medicoNome),
+                crm: campos.crm, instituicao: campos.instituicao, observacoes: campos.observacoes });
+            setMensagem(`PDF do exame ${dados.idPaciente || exame.id} gerado.`);
+        } catch (falha) { setErro(falha.message || 'Não foi possível gerar o PDF. Abra o laudo e tente novamente.'); }
+        finally { setPdfEmGeracao(null); }
+    }
+
+    const periodoInvalido = dataInicio && dataFim && dataInicio > dataFim;
+    const filtrosAtivos = busca || filtroResultado || dataInicio || dataFim;
+    const examesFiltrados = periodoInvalido ? [] : filtrarExames(exames, {
+        busca, resultado: filtroResultado, inicio: dataInicio, fim: dataFim,
     });
 
     const totalExames = exames.length;
@@ -142,6 +165,28 @@ export default function Historico() {
                     </Link>
                 </section>
 
+                <section className="filtros-historico" aria-label="Filtros do histórico">
+                    <div className="filtro-historico">
+                        <label htmlFor="historico-resultado">Resultado</label>
+                        <select id="historico-resultado" value={filtroResultado} onChange={(e) => setFiltroResultado(e.target.value)}>
+                            <option value="">Todos</option>
+                            <option value="NORMAL">Normal</option>
+                            <option value="PNEUMONIA">Pneumonia</option>
+                        </select>
+                    </div>
+                    <div className="filtro-historico"><label htmlFor="historico-inicio">Data inicial</label>
+                        <input id="historico-inicio" type="date" value={dataInicio} onChange={(e) => setDataInicio(e.target.value)} /></div>
+                    <div className="filtro-historico"><label htmlFor="historico-fim">Data final</label>
+                        <input id="historico-fim" type="date" value={dataFim} onChange={(e) => setDataFim(e.target.value)} /></div>
+                    <button className="btn-ver-laudo" type="button" onClick={() => {
+                        setBusca(''); setFiltroResultado(''); setDataInicio(''); setDataFim('');
+                    }} disabled={!filtrosAtivos}>Limpar filtros</button>
+                </section>
+                {periodoInvalido && <p role="alert">A data inicial deve ser anterior ou igual à data final.</p>}
+                {erro && <p className="historico-erro" role="alert">{erro}</p>}
+                <p className="historico-status" role="status" aria-live="polite">{mensagem}</p>
+                {!carregando && <p className="historico-contagem">Exibindo {examesFiltrados.length} de {exames.length} exames.</p>}
+
                 <section className="cartao-tabela-historico">
                     {carregando ? (
                         <p className="mensagem-sem-exames">Carregando histórico do banco de dados...</p>
@@ -179,6 +224,7 @@ export default function Historico() {
                                                 </td>
                                                 <td>{confianca}</td>
                                                 <td>
+                                                    <div className="acoes-historico">
                                                     <button
                                                         className="btn-ver-laudo"
                                                         onClick={() => verLaudo(exame)}
@@ -186,6 +232,12 @@ export default function Historico() {
                                                     >
                                                         Ver Laudo
                                                     </button>
+                                                    <button className="btn-ver-laudo" type="button"
+                                                        onClick={() => baixarPdf(exame)} disabled={pdfEmGeracao !== null}
+                                                        aria-label={`Gerar PDF do exame ${exame.codigo_exame_temp || exame.id}`}>
+                                                        {pdfEmGeracao === exame.id ? 'Gerando...' : 'Gerar PDF'}
+                                                    </button>
+                                                    </div>
                                                 </td>
                                             </tr>
                                         );
@@ -195,7 +247,7 @@ export default function Historico() {
                         </div>
                     ) : (
                         <p className="mensagem-sem-exames">
-                            {busca ? 'Nenhum exame corresponde à busca.' : 'Nenhum exame cadastrado ainda no seu histórico.'}
+                            {filtrosAtivos ? 'Nenhum exame corresponde aos filtros.' : 'Nenhum exame cadastrado ainda no seu histórico.'}
                         </p>
                     )}
                 </section>

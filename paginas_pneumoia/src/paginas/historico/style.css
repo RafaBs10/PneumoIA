@@ -108,6 +108,17 @@
     text-align: center;
 }
 
+.filtros-historico { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 12px 0; }
+.filtro-historico { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: #374151; }
+.filtros-historico input, .filtros-historico select {
+    border: 1px solid #a7b3c2; border-radius: 6px; padding: 9px; font: inherit; background: #fff; color: #1f2937;
+}
+.acoes-historico { display: flex; gap: 8px; }
+.acoes-historico button:disabled, .filtros-historico button:disabled { opacity: 0.6; cursor: not-allowed; }
+.historico-contagem, .historico-status { font-size: 13px; color: #374151; }
+.historico-status:empty { display: none; }
+.historico-erro { color: #a32323; font-size: 14px; }
+
 .resumo-historico {
     display: flex;
     flex-wrap: wrap;

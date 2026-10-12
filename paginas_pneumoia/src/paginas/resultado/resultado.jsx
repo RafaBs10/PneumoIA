@@ -1,11 +1,20 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
+import { guardarResultado, restaurarResultado, lerRelatorioLocal, salvarRelatorioLocal } from '../../lib/rascunhos';
 import '../dashboard/style.css';
 import './style.css';
 
 export default function Resultado() {
-    const { state } = useLocation();
+    const { state: estadoDaRota } = useLocation();
+    const [parametros] = useSearchParams();
+    const chaveNaUrl = parametros.get('exame');
+    const [state, setDadosExame] = useState(null);
+    const [restaurando, setRestaurando] = useState(true);
+    const [erroRestauracao, setErroRestauracao] = useState('');
+    const [usuarioId, setUsuarioId] = useState('');
+    const [statusObservacoes, setStatusObservacoes] = useState('');
+    const camposRelatorio = useRef({});
     const navegar = useNavigate();
     const [medicoNome, setMedicoNome] = useState('Carregando...');
     const [medicoRelatorio, setMedicoRelatorio] = useState('');
@@ -17,22 +26,73 @@ export default function Resultado() {
     const [statusPdf, setStatusPdf] = useState('');
 
     useEffect(() => {
+        let ativo = true;
         async function obterUsuario() {
-            const { data: { user } } = await supabase.auth.getUser();
-            if (user) {
+            setRestaurando(true);
+            setErroRestauracao('');
+            try {
+                const { data: { user } } = await supabase.auth.getUser();
+                if (!ativo) return;
+                if (!user) { navegar('/login'); return; }
+                setUsuarioId(user.id);
                 setMedicoNome(user.user_metadata?.nome || user.email);
-                setMedicoRelatorio((atual) => atual || user.user_metadata?.nome || '');
+                let dados;
+                if (estadoDaRota?.resultado && (!chaveNaUrl || estadoDaRota.chaveExame === chaveNaUrl)) {
+                    dados = { ...estadoDaRota, chaveExame: estadoDaRota.chaveExame || String(estadoDaRota.registroId || crypto.randomUUID()) };
+                    try { dados = await guardarResultado(user.id, dados); }
+                    catch { setErroRestauracao('Não foi possível preservar este exame ao atualizar a página.'); }
+                } else {
+                    dados = await restaurarResultado(user.id, chaveNaUrl);
+                }
+                if (!ativo) return;
+                if (!dados?.resultado) {
+                    setDadosExame(null);
+                    setErroRestauracao('Este exame não está salvo neste navegador. Abra-o novamente pelo Histórico.');
+                    return;
+                }
+                setDadosExame(dados);
+                const salvos = lerRelatorioLocal(user.id, dados.chaveRelatorio || dados.previewUrl || dados.chaveExame);
+                const campos = { medicoNome: salvos?.medicoNome ?? user.user_metadata?.nome ?? '',
+                    crm: salvos?.crm ?? '', instituicao: salvos?.instituicao ?? '', observacoes: salvos?.observacoes ?? '' };
+                camposRelatorio.current = campos;
+                setMedicoRelatorio(campos.medicoNome);
+                setCrmRelatorio(campos.crm);
+                setInstituicaoRelatorio(campos.instituicao);
+                setObservacoesRelatorio(campos.observacoes);
+                setStatusObservacoes(salvos ? 'Dados do relatório preservados neste navegador.' : '');
+                if (!chaveNaUrl && dados.chaveExame) {
+                    navegar(`/resultado?exame=${encodeURIComponent(dados.chaveExame)}`, { replace: true });
+                }
+            } catch {
+                if (ativo) setErroRestauracao('Não foi possível recuperar o exame. Tente novamente ou abra o Histórico.');
+            } finally {
+                if (ativo) setRestaurando(false);
             }
         }
         obterUsuario();
-    }, []);
+        return () => { ativo = false; };
+    }, [estadoDaRota, chaveNaUrl, navegar]);
+
+    function alterarCampoRelatorio(campo, valor) {
+        const atualizados = { ...camposRelatorio.current, [campo]: valor };
+        camposRelatorio.current = atualizados;
+        const setters = { medicoNome: setMedicoRelatorio, crm: setCrmRelatorio,
+            instituicao: setInstituicaoRelatorio, observacoes: setObservacoesRelatorio };
+        setters[campo](valor);
+        try {
+            salvarRelatorioLocal(usuarioId, state.chaveRelatorio || state.previewUrl || state.chaveExame, atualizados);
+            setStatusObservacoes('Dados do relatório preservados neste navegador.');
+        } catch (erro) {
+            setStatusObservacoes(erro.message);
+        }
+    }
 
     async function handleLogout() {
         await supabase.auth.signOut();
         navegar('/login');
     }
 
-    if (!state || !state.resultado) {
+    if (restaurando || !state || !state.resultado) {
         return (
             <div className="tela-dashboard pagina-resultado">
                 <aside className="barra-lateral">
@@ -53,8 +113,10 @@ export default function Resultado() {
                     </nav>
                 </aside>
                 <main className="conteudo-principal" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                    <h2>Nenhum resultado selecionado para exibição.</h2>
-                    <p style={{ color: '#6b7280', margin: '12px 0 24px' }}>Selecione um exame no Histórico ou faça uma nova análise.</p>
+                    <h2>{restaurando ? 'Carregando resultado...' : 'Resultado indisponível neste navegador.'}</h2>
+                    <p style={{ color: '#6b7280', margin: '12px 0 24px' }} role="status">
+                        {restaurando ? 'Recuperando os dados do exame.' : erroRestauracao}
+                    </p>
                     <div style={{ display: 'flex', gap: '12px' }}>
                         <button className="botao-novo-exame" onClick={() => navegar('/novo-exame')}>Fazer Novo Exame</button>
                         <button className="botao-novo-exame" style={{ background: '#4b5563' }} onClick={() => navegar('/historico')}>Ver Histórico</button>
@@ -207,22 +269,24 @@ export default function Resultado() {
                             <h2 id="titulo-dados-relatorio">Dados do relatório</h2>
                             <label htmlFor="relatorio-medico">Nome do médico</label>
                             <input id="relatorio-medico" value={medicoRelatorio} maxLength={120}
-                                onChange={(e) => setMedicoRelatorio(e.target.value)} disabled={gerandoPdf}
+                                onChange={(e) => alterarCampoRelatorio('medicoNome', e.target.value)} disabled={gerandoPdf}
                                 autoComplete="name" required />
                             <label htmlFor="relatorio-crm">CRM / UF (opcional)</label>
                             <input id="relatorio-crm" value={crmRelatorio} maxLength={40}
-                                onChange={(e) => setCrmRelatorio(e.target.value)} disabled={gerandoPdf}
+                                onChange={(e) => alterarCampoRelatorio('crm', e.target.value)} disabled={gerandoPdf}
                                 placeholder="Ex.: 123456 / MG" />
                             <label htmlFor="relatorio-instituicao">Instituição (opcional)</label>
                             <input id="relatorio-instituicao" value={instituicaoRelatorio} maxLength={120}
-                                onChange={(e) => setInstituicaoRelatorio(e.target.value)} disabled={gerandoPdf} />
+                                onChange={(e) => alterarCampoRelatorio('instituicao', e.target.value)} disabled={gerandoPdf} />
                             <label htmlFor="relatorio-observacoes">Observações médicas (opcional)</label>
                             <textarea id="relatorio-observacoes" value={observacoesRelatorio} maxLength={3000}
-                                onChange={(e) => setObservacoesRelatorio(e.target.value)} disabled={gerandoPdf}
+                                onChange={(e) => alterarCampoRelatorio('observacoes', e.target.value)} disabled={gerandoPdf}
                                 rows={3} placeholder="Registre suas observações para incluir no PDF." />
+                            <p className="relatorio-mensagem" aria-live="polite">{statusObservacoes}</p>
                         </section>
 
                         <div className="resultado-acoes">
+                            {erroRestauracao && <p className="relatorio-mensagem relatorio-erro" role="alert">{erroRestauracao}</p>}
                             <button className="botao-novo-exame botao-gerar-pdf" type="button"
                                 onClick={gerarPdf} disabled={gerandoPdf || !previewUrl} aria-busy={gerandoPdf}>
                                 {gerandoPdf ? 'Gerando PDF...' : 'Gerar PDF'}

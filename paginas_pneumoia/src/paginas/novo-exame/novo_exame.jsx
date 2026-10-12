@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
+import { guardarResultado, lerNovoExame, salvarNovoExame, limparRascunhoNovo } from '../../lib/rascunhos';
 import '../dashboard/style.css';
 import './style.css';
 
@@ -15,29 +16,93 @@ export default function NovoExame() {
     const [carregando, setCarregando] = useState(false);
     const [erro, setErro] = useState(null);
     const [medicoNome, setMedicoNome] = useState('Carregando...');
+    const [usuarioId, setUsuarioId] = useState('');
+    const [restaurando, setRestaurando] = useState(true);
+    const [mensagemRascunho, setMensagemRascunho] = useState('');
+    const [etapa, setEtapa] = useState('');
+    const pendente = useRef({});
+    const dadosFormulario = useRef({ nomePaciente: '', idPaciente: '' });
+    const ocupado = useRef(false);
+    const ativo = useRef(true);
+    const requisicao = useRef(null);
     const inputRef = useRef(null);
     const navegar = useNavigate();
 
     // Busca o nome do médico assim que a tela abre
     React.useEffect(() => {
+        ativo.current = true;
         async function buscarMedico() {
-            const { data: { user } } = await supabase.auth.getUser();
-            if (user) {
+            try {
+                const { data: { user } } = await supabase.auth.getUser();
+                if (!ativo.current) return;
+                if (!user) { navegar('/login'); return; }
+                setUsuarioId(user.id);
                 setMedicoNome(user.user_metadata?.nome || user.email);
+                const rascunho = await lerNovoExame(user.id);
+                if (!ativo.current || !rascunho) return;
+                if (rascunho.pendente?.salvo && rascunho.pendente?.resultadoSalvo) {
+                    const dados = rascunho.pendente.resultadoSalvo;
+                    try { await guardarResultado(user.id, dados); } catch { /* O resultado ainda pode ser aberto nesta navegação. */ }
+                    navegar(`/resultado?exame=${encodeURIComponent(dados.chaveExame)}`, { state: dados, replace: true });
+                    return;
+                }
+                dadosFormulario.current = { nomePaciente: rascunho.nomePaciente || '', idPaciente: rascunho.idPaciente || '' };
+                setNomePaciente(dadosFormulario.current.nomePaciente);
+                setIdPaciente(dadosFormulario.current.idPaciente);
+                pendente.current = rascunho.pendente || {};
+                if (rascunho.arquivo) setImagemSelecionada(rascunho.arquivo);
+                setMensagemRascunho('Formulário recuperado neste navegador. Você pode continuar de onde parou.');
+            } catch {
+                if (ativo.current) setMensagemRascunho('Não foi possível recuperar o rascunho neste navegador.');
+            } finally {
+                if (ativo.current) setRestaurando(false);
             }
         }
         buscarMedico();
-    }, []);
+        return () => { ativo.current = false; requisicao.current?.abort(); };
+    }, [navegar]);
+
+    React.useEffect(() => {
+        if (!imagemSelecionada) { setPreviewUrl(null); return; }
+        const url = URL.createObjectURL(imagemSelecionada);
+        setPreviewUrl(url);
+        return () => URL.revokeObjectURL(url);
+    }, [imagemSelecionada]);
+
+    async function preservar(arquivo) {
+        if (!usuarioId) return;
+        try {
+            await salvarNovoExame(usuarioId, { ...dadosFormulario.current, pendente: pendente.current }, arquivo);
+        } catch (falha) { if (ativo.current) setMensagemRascunho(falha.message); }
+    }
+
+    function alterarPaciente(campo, valor) {
+        dadosFormulario.current = { ...dadosFormulario.current, [campo]: valor };
+        if (campo === 'nomePaciente') setNomePaciente(valor); else setIdPaciente(valor);
+        preservar();
+    }
 
     async function handleLogout() {
+        try { await limparRascunhoNovo(usuarioId); } catch { /* Encerrar a sessão continua disponível. */ }
         await supabase.auth.signOut();
         navegar('/login');
     }
 
     function selecionarImagem(arquivo) {
+        if (ocupado.current || restaurando) return;
+        if (!['image/png', 'image/jpeg'].includes(arquivo.type)) {
+            setErro('Selecione uma imagem PNG, JPG ou JPEG.');
+            return;
+        }
+        if (!arquivo.size || arquivo.size > 25 * 1024 * 1024) {
+            setErro('A imagem deve ter tamanho entre 1 byte e 25 MB.');
+            return;
+        }
+        pendente.current = { operacaoId: crypto.randomUUID() };
         setImagemSelecionada(arquivo);
-        setPreviewUrl(URL.createObjectURL(arquivo));
         setErro(null);
+        setEtapa('');
+        preservar(arquivo);
     }
 
     function aoSelecionarArquivo(e) {
@@ -50,78 +115,101 @@ export default function NovoExame() {
     }
 
     async function enviarImagem() {
+        if (ocupado.current || restaurando) return;
         if (!imagemSelecionada) {
             setErro('Selecione uma imagem antes de enviar.');
             return;
         }
+        if (!usuarioId) { setErro('Entre novamente para analisar o exame.'); return; }
+        ocupado.current = true;
         setCarregando(true);
         setErro(null);
-
-        const formData = new FormData();
-        formData.append('arquivo', imagemSelecionada);
-
         try {
-            // 1. Envia para o FastAPI Python (IA)
-            const resposta = await fetch(API_URL, { method: 'POST', body: formData });
-            if (!resposta.ok) {
-                const erroData = await resposta.json();
-                setErro(erroData.detail || 'Erro ao processar a imagem.');
-                setCarregando(false);
-                return;
+            if (!pendente.current.operacaoId) pendente.current.operacaoId = crypto.randomUUID();
+            if (!pendente.current.dados) {
+                setEtapa('envio');
+                const formData = new FormData();
+                formData.append('arquivo', imagemSelecionada);
+                pendente.current.dados = await new Promise((resolve, reject) => {
+                    const xhr = new XMLHttpRequest();
+                    requisicao.current = xhr;
+                    xhr.open('POST', API_URL);
+                    xhr.responseType = 'json';
+                    xhr.timeout = 180000;
+                    xhr.upload.onload = () => { if (ativo.current) setEtapa('analise'); };
+                    xhr.onload = () => {
+                        if (xhr.status >= 200 && xhr.status < 300 && ['NORMAL', 'PNEUMONIA'].includes(xhr.response?.resultado)) {
+                            resolve(xhr.response);
+                        } else reject(new Error(xhr.response?.detail || 'Não foi possível analisar a imagem. Tente novamente.'));
+                    };
+                    xhr.onerror = () => reject(new Error('Não foi possível conectar ao serviço de análise. Seus dados foram mantidos; tente novamente.'));
+                    xhr.ontimeout = () => reject(new Error('A análise demorou demais. Seus dados foram mantidos; tente novamente.'));
+                    xhr.onabort = () => reject(new Error('Análise interrompida. O formulário foi preservado.'));
+                    xhr.send(formData);
+                });
+                await preservar();
             }
-            const dados = await resposta.json();
-
-            // 2. Faz o upload da imagem para o Supabase Storage (Bucket 'exames-imagens')
-            const fileName = `${Date.now()}_${imagemSelecionada.name}`;
-            const { data: uploadData, error: uploadError } = await supabase.storage
-                .from('exames-imagens')
-                .upload(fileName, imagemSelecionada);
-            
-            if (uploadError) {
-                console.error("Erro no upload:", uploadError);
-                throw new Error("Não foi possível salvar a imagem na nuvem.");
+            if (!ativo.current) return;
+            const dados = pendente.current.dados;
+            if (!pendente.current.imagemUrl) {
+                setEtapa('imagem');
+                if (!pendente.current.fileName) {
+                    const nomeSeguro = imagemSelecionada.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+                    pendente.current.fileName = `${pendente.current.operacaoId}_${nomeSeguro}`;
+                    await preservar();
+                }
+                const { error: uploadError } = await supabase.storage.from('exames-imagens')
+                    .upload(pendente.current.fileName, imagemSelecionada);
+                if (uploadError && String(uploadError.statusCode) !== '409') {
+                    throw new Error('Não foi possível salvar a imagem. Tente novamente; a análise já concluída será reaproveitada.');
+                }
+                const { data: publicUrlData } = supabase.storage.from('exames-imagens').getPublicUrl(pendente.current.fileName);
+                pendente.current.imagemUrl = publicUrlData.publicUrl;
+                await preservar();
             }
-
-            const { data: publicUrlData } = supabase.storage.from('exames-imagens').getPublicUrl(fileName);
-            const imagem_url = publicUrlData.publicUrl;
-
-            // 3. Pega o usuário logado (Médico)
-            const { data: { user } } = await supabase.auth.getUser();
-
-            // 4. Salva o registro completo na tabela 'exames' no Banco de Dados
+            if (!ativo.current) return;
+            setEtapa('registro');
+            // Mantém os campos e a estrutura já usados pelo Supabase, sem alterar o banco.
             const { error: dbError } = await supabase
                 .from('exames')
                 .insert([
                     {
-                        medico_id: user?.id || null,
+                        medico_id: usuarioId,
                         nome_paciente_temp: nomePaciente,
                         codigo_exame_temp: idPaciente,
                         resultado_ia: dados.resultado,
                         subtipo_ia: dados.subtipo,
                         confianca_resultado: dados.confianca,
                         confianca_subtipo: dados.confianca_subtipo,
-                        imagem_url: imagem_url
+                        imagem_url: pendente.current.imagemUrl
                     }
                 ]);
 
             if (dbError) {
-                console.error("Erro no BD:", dbError);
-                throw new Error("Erro no Banco: " + dbError.message);
+                throw new Error('Não foi possível salvar o exame. Os dados, a imagem e a análise foram mantidos para uma nova tentativa.');
             }
-
-            navegar('/resultado', {
-                state: {
+            const resultadoSalvo = {
+                    chaveExame: pendente.current.operacaoId,
                     resultado: dados,
-                    previewUrl: previewUrl,
+                    previewUrl: pendente.current.imagemUrl,
                     idPaciente: idPaciente,
                     nomePaciente: nomePaciente,
-                    dataExame: new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })
-                }
-            });
+                    dataExame: new Date().toLocaleString('pt-BR'),
+            };
+            pendente.current.salvo = true;
+            pendente.current.resultadoSalvo = resultadoSalvo;
+            await preservar();
+            try {
+                await guardarResultado(usuarioId, resultadoSalvo);
+                await limparRascunhoNovo(usuarioId);
+            } catch { /* O exame está salvo; falha local não deve repetir o envio ao banco. */ }
+            if (ativo.current) navegar(`/resultado?exame=${encodeURIComponent(resultadoSalvo.chaveExame)}`, { state: resultadoSalvo });
         } catch (e) {
-            setErro(e.message || 'Erro ao conectar com a API ou Banco de Dados.');
+            if (ativo.current) setErro(e.message || 'Não foi possível concluir o exame. Tente novamente.');
         } finally {
-            setCarregando(false);
+            ocupado.current = false;
+            requisicao.current = null;
+            if (ativo.current) setCarregando(false);
         }
     }
 
@@ -173,7 +261,8 @@ export default function NovoExame() {
                             className="campo-id-paciente"
                             placeholder="Digite o nome do paciente"
                             value={nomePaciente}
-                            onChange={function (e) { setNomePaciente(e.target.value); }}
+                            onChange={(e) => alterarPaciente('nomePaciente', e.target.value)}
+                            disabled={carregando || restaurando}
                             style={{ marginBottom: '12px' }}
                         />
                         <label className="rotulo-campo">ID do exame</label>
@@ -182,11 +271,13 @@ export default function NovoExame() {
                             className="campo-id-paciente"
                             placeholder="Ex: RX-39282"
                             value={idPaciente}
-                            onChange={function (e) { setIdPaciente(e.target.value); }}
+                            onChange={(e) => alterarPaciente('idPaciente', e.target.value)}
+                            disabled={carregando || restaurando}
                         />
                         {erro && (
-                            <p style={{ marginTop: '16px', color: '#dc2626', fontSize: '13px' }}>{erro}</p>
+                            <p role="alert" style={{ marginTop: '16px', color: '#dc2626', fontSize: '13px' }}>{erro}</p>
                         )}
+                        <p className="mensagem-rascunho" role="status">{restaurando ? 'Recuperando formulário...' : mensagemRascunho}</p>
                     </div>
 
                     <div className="coluna-imagem">
@@ -194,7 +285,7 @@ export default function NovoExame() {
                         <p className="formatos-suportados">Formatos suportados: PNG, JPG, JPEG</p>
                         <div
                             className="area-upload"
-                            onClick={function () { inputRef.current.click(); }}
+                            onClick={function () { if (!carregando && !restaurando) inputRef.current.click(); }}
                             onDragOver={function (e) { e.preventDefault(); }}
                             onDrop={aoSoltarArquivo}
                             style={{ cursor: 'pointer' }}
@@ -217,10 +308,20 @@ export default function NovoExame() {
                             accept=".png,.jpg,.jpeg"
                             style={{ display: 'none' }}
                             onChange={aoSelecionarArquivo}
+                            disabled={carregando || restaurando}
                         />
+                        {etapa && <ol className="etapas-exame" aria-label="Etapas do processamento">
+                            {[['envio', 'Enviando imagem'], ['analise', 'Analisando imagem'], ['imagem', 'Salvando imagem'], ['registro', 'Salvando exame']]
+                                .map(([codigo, titulo]) => <li key={codigo} aria-current={etapa === codigo ? 'step' : undefined}>
+                                    {titulo}{etapa === codigo ? (carregando ? '...' : ' - interrompido') : ''}
+                                </li>)}
+                        </ol>}
+                        {carregando && <p role="status" aria-live="polite" className="mensagem-rascunho">
+                            {{ envio: 'Enviando imagem...', analise: 'Analisando imagem...', imagem: 'Salvando imagem...', registro: 'Salvando exame...' }[etapa]}
+                        </p>}
                         <div className="acoes-formulario">
-                            <button className="botao-upload" onClick={enviarImagem} disabled={carregando}>
-                                {carregando ? 'Analisando...' : 'Analisar'}
+                            <button className="botao-upload" onClick={enviarImagem} disabled={carregando || restaurando} aria-busy={carregando}>
+                                {carregando ? 'Processando...' : erro ? 'Tentar novamente' : 'Analisar'}
                             </button>
                         </div>
                     </div>
