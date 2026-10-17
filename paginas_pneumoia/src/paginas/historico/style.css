@@ -173,3 +173,52 @@
 }
 
 .rotulo-selecao-pagina { display: block; font-size: 11px; font-weight: normal; margin-top: 4px; }
+
+/* estilos das faixas de agrupamento na tabela do historico */
+.linha-grupo-historico td {
+    background: #eaf1ff;
+    border-top: 2px solid #cbd5e1;
+    padding: 10px 20px;
+}
+
+.cabecalho-grupo-historico {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.info-grupo-historico {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #1e3a8a;
+    font-size: 14px;
+}
+
+.contador-grupo-historico {
+    background: #fff;
+    color: #2f6fe0;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 2px 10px;
+    border-radius: 20px;
+}
+
+.botao-selecionar-grupo {
+    background: #fff;
+    color: #2f6fe0;
+    border: 1px solid #2f6fe0;
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.botao-selecionar-grupo:hover {
+    background: #2f6fe0;
+    color: #fff;
+}
+

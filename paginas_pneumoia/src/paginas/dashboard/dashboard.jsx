@@ -1,23 +1,27 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
-import { dadosResultado } from '../../lib/exames';
+import {
+    dadosResultado,
+    excluirExamesDoSistema,
+    removerExamesExcluidosDaLista
+} from '../../lib/exames';
 import { guardarResultado } from '../../lib/rascunhos';
 import logoPneumoIA from '../../assets/PneumoIA.png';
 import './style.css';
 
 export default function Dashboard() {
-    const [examesRecentes, setExamesRecentes] = useState([]);
-    const [totalExames, setTotalExames] = useState(0);
+    const [todosOsExames, setTodosOsExames] = useState([]);
     const [medicoNome, setMedicoNome] = useState('Carregando...');
     const [usuarioId, setUsuarioId] = useState('');
+    const [excluindoId, setExcluindoId] = useState(null);
     const navegar = useNavigate();
 
     useEffect(function () {
         carregarDadosDoBanco();
     }, []);
 
-    // Busca os dados do usuário autenticado e a lista de exames no Supabase
+    // busca os dados do usuario logado e a lista de exames no supabase
     async function carregarDadosDoBanco() {
         const { data: respostaAuth } = await supabase.auth.getUser();
         const usuarioLogado = respostaAuth?.user;
@@ -27,7 +31,7 @@ export default function Dashboard() {
             return;
         }
 
-        // Recupera o nome salvo no cadastro ou usa o e-mail como identificador
+        // recupera o nome salvo no cadastro ou usa o e-mail como identificador
         let nomeExibicao = usuarioLogado.email;
         if (usuarioLogado.user_metadata && usuarioLogado.user_metadata.nome) {
             nomeExibicao = usuarioLogado.user_metadata.nome;
@@ -36,26 +40,26 @@ export default function Dashboard() {
         setMedicoNome(nomeExibicao);
         setUsuarioId(usuarioLogado.id);
 
-        // Busca no banco os exames vinculados a este médico
-        const { data: examesEncontrados, error: erroConsulta } = await supabase
+        // busca no banco os exames vinculados a este medico
+        const { data: examesEncontrados } = await supabase
             .from('exames')
             .select('*')
             .eq('medico_id', usuarioLogado.id)
             .order('data_exame', { ascending: false });
 
         if (examesEncontrados) {
-            setTotalExames(examesEncontrados.length);
-            setExamesRecentes(examesEncontrados.slice(0, 5)); // Exibe apenas os 5 mais recentes
+            const examesAtivos = removerExamesExcluidosDaLista(usuarioLogado.id, examesEncontrados);
+            setTodosOsExames(examesAtivos);
         }
     }
 
-    // Encerra a sessão do usuário atual
+    // encerra a sessao do usuario atual
     async function fazerLogout() {
         await supabase.auth.signOut();
         navegar('/login');
     }
 
-    // Retorna a classe CSS adequada para pintar o resultado (verde, vermelho ou amarelo)
+    // retorna a classe CSS adequada para pintar o resultado (verde, vermelho ou amarelo)
     function obterClasseEstiloDoResultado(resultado) {
         if (resultado === 'NORMAL' || resultado === 'Normal') {
             return 'resultado resultado-normal';
@@ -66,16 +70,55 @@ export default function Dashboard() {
         return 'resultado resultado-suspeito';
     }
 
-    // Abre a tela de resultado com os dados do exame selecionado
+    // abre a tela de resultado com os dados do exame selecionado
     async function abrirDetalhesDoLaudo(exame) {
         const dadosDoExame = dadosResultado(exame);
         try {
             await guardarResultado(usuarioId, dadosDoExame);
         } catch {
-            // A gravação em rascunho local é opcional; o laudo abre normalmente
+            // a gravacao em rascunho local e opcional; o laudo abre normalmente
         }
         navegar(`/resultado?exame=${encodeURIComponent(dadosDoExame.chaveExame)}`, { state: dadosDoExame });
     }
+
+    // apaga um exame diretamente pela tabela do dashboard
+    async function apagarExameDoDashboard(exame) {
+        if (excluindoId !== null) return;
+
+        let identificacaoExibicao = 'este exame';
+        if (exame.nome_paciente_temp) {
+            identificacaoExibicao = 'o exame de ' + exame.nome_paciente_temp;
+        } else if (exame.codigo_exame_temp) {
+            identificacaoExibicao = 'o exame ' + exame.codigo_exame_temp;
+        }
+
+        const confirmou = window.confirm(`Deseja realmente excluir ${identificacaoExibicao}? Esta ação não pode ser desfeita.`);
+        if (!confirmou) {
+            return;
+        }
+
+        setExcluindoId(exame.id);
+
+        try {
+            await excluirExamesDoSistema(supabase, usuarioId, [exame]);
+            setTodosOsExames(function (listaAtual) {
+                return listaAtual.filter(function (item) {
+                    return String(item.id) !== String(exame.id);
+                });
+            });
+        } catch (falha) {
+            if (falha && falha.message) {
+                window.alert(falha.message);
+            } else {
+                window.alert('Não foi possível excluir o exame. Tente novamente.');
+            }
+        } finally {
+            setExcluindoId(null);
+        }
+    }
+
+    const totalExames = todosOsExames.length;
+    const examesRecentes = todosOsExames.slice(0, 5);
 
     return (
         <div className="tela-dashboard">
@@ -165,22 +208,27 @@ export default function Dashboard() {
                                 {examesRecentes.length > 0 && examesRecentes.map(function (exame) {
                                     const dataFormatada = new Date(exame.data_exame).toLocaleString('pt-BR');
 
-                                    // Formatação explícita da porcentagem de confiança
+                                    // formatacao explicita da porcentagem de confianca
                                     let textoConfianca = 'N/A';
                                     if (exame.confianca_resultado) {
                                         textoConfianca = Number(exame.confianca_resultado).toFixed(1) + '%';
                                     }
 
-                                    // Formatação explícita do nome do paciente
+                                    // formatacao explicita do nome do paciente
                                     let nomeExibicaoPaciente = 'Não informado';
                                     if (exame.nome_paciente_temp) {
                                         nomeExibicaoPaciente = exame.nome_paciente_temp;
                                     }
 
-                                    // Formatação explícita do texto do diagnóstico
+                                    // formatacao explicita do texto do diagnostico
                                     let textoDiagnostico = exame.resultado_ia;
                                     if (exame.subtipo_ia) {
                                         textoDiagnostico = exame.resultado_ia + ' - ' + exame.subtipo_ia;
+                                    }
+
+                                    let textoBotaoExcluir = 'Excluir';
+                                    if (excluindoId === exame.id) {
+                                        textoBotaoExcluir = 'Excluindo...';
                                     }
 
                                     return (
@@ -201,13 +249,25 @@ export default function Dashboard() {
                                             </td>
                                             <td>{textoConfianca}</td>
                                             <td>
-                                                <button
-                                                    className="btn-ver-laudo"
-                                                    onClick={function () { abrirDetalhesDoLaudo(exame); }}
-                                                    title="Ver laudo completo e imagem"
-                                                >
-                                                    Ver Laudo
-                                                </button>
+                                                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                                    <button
+                                                        className="btn-ver-laudo"
+                                                        onClick={function () { abrirDetalhesDoLaudo(exame); }}
+                                                        title="Ver laudo completo e imagem"
+                                                        disabled={excluindoId !== null}
+                                                    >
+                                                        Ver Laudo
+                                                    </button>
+                                                    <button
+                                                        className="btn-excluir-exame"
+                                                        type="button"
+                                                        onClick={function () { apagarExameDoDashboard(exame); }}
+                                                        disabled={excluindoId !== null}
+                                                        title="Excluir este exame"
+                                                    >
+                                                        {textoBotaoExcluir}
+                                                    </button>
+                                                </div>
                                             </td>
                                         </tr>
                                     );

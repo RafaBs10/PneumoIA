@@ -202,3 +202,27 @@ body {
   background-color: #2559b8;
   color: #ffffff !important;
 }
+
+/* Botao de excluir exames nas tabelas e no historico */
+.btn-excluir-exame {
+  background-color: transparent;
+  color: #ef4444 !important;
+  border: 1px solid #ef4444;
+  padding: 5px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: inline-block;
+}
+
+.btn-excluir-exame:hover:not(:disabled) {
+  background-color: #ef4444;
+  color: #ffffff !important;
+}
+
+.btn-excluir-exame:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

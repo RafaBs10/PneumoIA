@@ -1,7 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
-import { dadosResultado, filtrarExames, ordenarExames } from '../../lib/exames';
+import {
+    dadosResultado,
+    filtrarExames,
+    ordenarExames,
+    agruparExames,
+    excluirExamesDoSistema,
+    removerExamesExcluidosDaLista
+} from '../../lib/exames';
 import {
     guardarResultado,
     lerRelatorioLocal,
@@ -19,7 +26,7 @@ const mesAtualFormatado = String(dataAtual.getMonth() + 1).padStart(2, '0');
 const diaAtualFormatado = String(dataAtual.getDate()).padStart(2, '0');
 const DATA_MAXIMA = `${anoAtual}-${mesAtualFormatado}-${diaAtualFormatado}`;
 
-// Valida se o formato da data é AAAA-MM-DD e se está dentro do intervalo permitido
+// valida se o formato da data e AAAA-MM-DD e se esta dentro do intervalo permitido
 function dataPermitida(valor) {
     if (!valor) {
         return false;
@@ -44,9 +51,12 @@ export default function Historico() {
     const [dataInicio, setDataInicio] = useState('');
     const [dataFim, setDataFim] = useState('');
     const [pdfEmGeracaoId, setPdfEmGeracaoId] = useState(null);
+    const [excluindoId, setExcluindoId] = useState(null);
+    const [excluindoEmLote, setExcluindoEmLote] = useState(false);
     const [mensagemErro, setMensagemErro] = useState('');
     const [mensagemStatus, setMensagemStatus] = useState('');
     const [criterioOrdenacao, setCriterioOrdenacao] = useState('recentes');
+    const [criterioAgrupamento, setCriterioAgrupamento] = useState('nenhum');
     const [itensPorPagina, setItensPorPagina] = useState('10');
     const [paginaAtual, setPaginaAtual] = useState(1);
     const [examesSelecionados, setExamesSelecionados] = useState(new Set());
@@ -56,7 +66,7 @@ export default function Historico() {
     const checkboxCabecalhoRef = useRef(null);
     const navegar = useNavigate();
 
-    // Carrega dados do médico, preferências salvas e a lista de exames no Supabase
+    // carrega dados do profissional logado, preferencias salvas e lista de exames do banco
     useEffect(function () {
         let componenteAtivo = true;
 
@@ -82,7 +92,7 @@ export default function Historico() {
                 setMedicoNome(nomeIdentificado);
                 setUsuarioId(usuarioLogado.id);
 
-                // Restaura filtros que o usuário usou na última visita
+                // recupera os filtros e agrupamento que o usuario escolheu na ultima visita
                 const preferenciasSalvas = lerPreferenciasLocais(usuarioLogado.id, 'historico') || {};
 
                 if (typeof preferenciasSalvas.busca === 'string') {
@@ -91,7 +101,8 @@ export default function Historico() {
                     setTermoDeBusca('');
                 }
 
-                if (['NORMAL', 'PNEUMONIA'].includes(preferenciasSalvas.resultado)) {
+                const resultadosValidos = ['NORMAL', 'PNEUMONIA', 'BACTERIAL', 'VIRAL', 'INCONCLUSIVO'];
+                if (resultadosValidos.includes(preferenciasSalvas.resultado)) {
                     setFiltroResultado(preferenciasSalvas.resultado);
                 } else {
                     setFiltroResultado('');
@@ -115,6 +126,13 @@ export default function Historico() {
                     setCriterioOrdenacao('recentes');
                 }
 
+                const agrupamentosValidos = ['nenhum', 'paciente', 'diagnostico', 'confianca', 'data'];
+                if (agrupamentosValidos.includes(preferenciasSalvas.agrupamento)) {
+                    setCriterioAgrupamento(preferenciasSalvas.agrupamento);
+                } else {
+                    setCriterioAgrupamento('nenhum');
+                }
+
                 if (preferenciasSalvas.porPagina === 'todos') {
                     setItensPorPagina('todos');
                 } else {
@@ -129,7 +147,7 @@ export default function Historico() {
 
                 setPreferenciasCarregadas(true);
 
-                // Consulta no banco os exames pertencentes a este médico
+                // busca no supabase todos os exames cadastrados por este usuario
                 const { data: examesDoBanco, error: erroConsulta } = await supabase
                     .from('exames')
                     .select('*')
@@ -143,7 +161,8 @@ export default function Historico() {
                 }
 
                 if (examesDoBanco) {
-                    setListaDeExames(examesDoBanco);
+                    const examesAtivos = removerExamesExcluidosDaLista(usuarioLogado.id, examesDoBanco);
+                    setListaDeExames(examesAtivos);
                 }
             } catch (falha) {
                 if (componenteAtivo) {
@@ -167,7 +186,7 @@ export default function Historico() {
         };
     }, [navegar]);
 
-    // Salva as preferências de filtro no navegador conforme o usuário altera
+    // salva no navegador as opcoes de filtro, ordenacao e agrupamento sempre que mudam
     useEffect(function () {
         if (!usuarioId || !preferenciasCarregadas) return;
 
@@ -178,28 +197,29 @@ export default function Historico() {
                 inicio: dataInicio,
                 fim: dataFim,
                 ordem: criterioOrdenacao,
+                agrupamento: criterioAgrupamento,
                 porPagina: itensPorPagina,
                 pagina: paginaAtual
             });
         } catch (erroSalvarPref) {
             setMensagemErro(erroSalvarPref.message);
         }
-    }, [usuarioId, preferenciasCarregadas, termoDeBusca, filtroResultado, dataInicio, dataFim, criterioOrdenacao, itensPorPagina, paginaAtual]);
+    }, [usuarioId, preferenciasCarregadas, termoDeBusca, filtroResultado, dataInicio, dataFim, criterioOrdenacao, criterioAgrupamento, itensPorPagina, paginaAtual]);
 
-    // Altera um filtro, reinicia para a página 1 e limpa as seleções
+    // atualiza um filtro, volta para a primeira pagina e limpa os checkboxes marcados
     function atualizarFiltro(funcaoSetter, novoValor) {
         funcaoSetter(novoValor);
         setPaginaAtual(1);
         setExamesSelecionados(new Set());
     }
 
-    // Encerra a sessão
+    // encerra a sessao do usuario
     async function fazerLogout() {
         await supabase.auth.signOut();
         navegar('/login');
     }
 
-    // Define a classe CSS baseada no diagnóstico da IA
+    // escolhe a cor da etiqueta (verde, vermelha ou amarela) conforme o resultado da IA
     function obterClasseEstiloDoResultado(resultado) {
         if (!resultado) {
             return 'resultado';
@@ -214,18 +234,18 @@ export default function Historico() {
         return 'resultado resultado-suspeito';
     }
 
-    // Abre os detalhes completos do laudo
+    // abre a tela de resultado mostrando a radiografia e o laudo completo do exame
     async function abrirDetalhesDoLaudo(exame) {
         const dadosDoExame = dadosResultado(exame);
         try {
             await guardarResultado(usuarioId, dadosDoExame);
         } catch {
-            // Continua a navegação normalmente mesmo se não conseguir salvar rascunho
+            // segue para a tela de resultado mesmo se nao conseguir salvar no cache local
         }
         navegar(`/resultado?exame=${encodeURIComponent(dadosDoExame.chaveExame)}`, { state: dadosDoExame });
     }
 
-    // Monta os dados necessários para impressão do laudo em PDF
+    // reune as informacoes do exame e do profissional para montar o PDF
     function prepararDadosParaRelatorio(exame) {
         const dadosLocaisRelatorio = lerRelatorioLocal(usuarioId, exame.imagem_url || String(exame.id)) || {};
         const medicoPreferencias = lerPreferenciasLocais(usuarioId, 'medico') || {};
@@ -267,9 +287,9 @@ export default function Historico() {
         };
     }
 
-    // Gera o PDF de um exame individual diretamente pela tabela
+    // gera e baixa o PDF de um unico exame direto pelo botao da tabela
     async function baixarPdfIndividual(exame) {
-        if (pdfEmGeracaoId !== null || gerandoRelatoriosLote) return;
+        if (pdfEmGeracaoId !== null || gerandoRelatoriosLote || excluindoId !== null || excluindoEmLote) return;
 
         setPdfEmGeracaoId(exame.id);
         setMensagemErro('');
@@ -292,9 +312,9 @@ export default function Historico() {
         }
     }
 
-    // Gera um arquivo ZIP contendo os PDFs de todos os exames selecionados
+    // gera um arquivo ZIP com os PDFs de todos os exames marcados nos checkboxes
     async function baixarRelatoriosEmLote() {
-        if (gerandoRelatoriosLote || pdfEmGeracaoId !== null || examesSelecionados.size === 0) return;
+        if (gerandoRelatoriosLote || pdfEmGeracaoId !== null || excluindoId !== null || excluindoEmLote || examesSelecionados.size === 0) return;
 
         const listaSelecionados = examesOrdenados.filter(function (exame) {
             return examesSelecionados.has(String(exame.id));
@@ -327,7 +347,108 @@ export default function Historico() {
         }
     }
 
-    // Marca ou desmarca um exame na lista de seleção
+    // apaga um unico exame apos confirmacao do usuario
+    async function apagarExameIndividual(exame) {
+        if (pdfEmGeracaoId !== null || gerandoRelatoriosLote || excluindoId !== null || excluindoEmLote) return;
+
+        let identificacaoExibicao = 'este exame';
+        if (exame.nome_paciente_temp) {
+            identificacaoExibicao = 'o exame de ' + exame.nome_paciente_temp;
+        } else if (exame.codigo_exame_temp) {
+            identificacaoExibicao = 'o exame ' + exame.codigo_exame_temp;
+        }
+
+        const confirmou = window.confirm(`Deseja realmente excluir ${identificacaoExibicao}? Esta ação não pode ser desfeita.`);
+        if (!confirmou) {
+            return;
+        }
+
+        setExcluindoId(exame.id);
+        setMensagemErro('');
+        setMensagemStatus('');
+
+        try {
+            await excluirExamesDoSistema(supabase, usuarioId, [exame]);
+
+            setListaDeExames(function (listaAtual) {
+                return listaAtual.filter(function (item) {
+                    return String(item.id) !== String(exame.id);
+                });
+            });
+
+            setExamesSelecionados(function (selecoesAtuais) {
+                const novoConjunto = new Set(selecoesAtuais);
+                novoConjunto.delete(String(exame.id));
+                return novoConjunto;
+            });
+
+            setMensagemStatus('Exame excluído com sucesso.');
+        } catch (falha) {
+            if (falha.message) {
+                setMensagemErro(falha.message);
+            } else {
+                setMensagemErro('Não foi possível excluir o exame. Tente novamente.');
+            }
+        } finally {
+            setExcluindoId(null);
+        }
+    }
+
+    // apaga de uma vez todos os exames marcados nos checkboxes
+    async function apagarSelecionadosEmLote() {
+        if (gerandoRelatoriosLote || pdfEmGeracaoId !== null || excluindoId !== null || excluindoEmLote || examesSelecionados.size === 0) return;
+
+        const listaParaApagar = listaDeExames.filter(function (exame) {
+            return examesSelecionados.has(String(exame.id));
+        });
+
+        if (listaParaApagar.length === 0) {
+            return;
+        }
+
+        let textoQuantidade = listaParaApagar.length + ' exames selecionados';
+        if (listaParaApagar.length === 1) {
+            textoQuantidade = '1 exame selecionado';
+        }
+
+        const confirmou = window.confirm(`Deseja realmente excluir ${textoQuantidade}? Esta ação não pode ser desfeita.`);
+        if (!confirmou) {
+            return;
+        }
+
+        setExcluindoEmLote(true);
+        setMensagemErro('');
+        setMensagemStatus('Excluindo exames selecionados...');
+
+        try {
+            await excluirExamesDoSistema(supabase, usuarioId, listaParaApagar);
+
+            const conjuntoApagados = new Set(
+                listaParaApagar.map(function (item) {
+                    return String(item.id);
+                })
+            );
+
+            setListaDeExames(function (listaAtual) {
+                return listaAtual.filter(function (item) {
+                    return !conjuntoApagados.has(String(item.id));
+                });
+            });
+
+            setExamesSelecionados(new Set());
+            setMensagemStatus(`${listaParaApagar.length} exame(s) excluído(s) com sucesso.`);
+        } catch (falha) {
+            if (falha.message) {
+                setMensagemErro(falha.message);
+            } else {
+                setMensagemErro('Não foi possível excluir os exames selecionados.');
+            }
+        } finally {
+            setExcluindoEmLote(false);
+        }
+    }
+
+    // marca ou desmarca um exame individualmente
     function alternarSelecaoDoExame(id, marcado) {
         setExamesSelecionados(function (selecoesAtuais) {
             const novoConjunto = new Set(selecoesAtuais);
@@ -340,25 +461,52 @@ export default function Historico() {
         });
     }
 
-    // Limpa todos os filtros e redefine os campos
+    // marca ou desmarca todos os exames de um grupo especifico de uma so vez
+    function alternarSelecaoDoGrupo(itensDoGrupo) {
+        const todosDoGrupoMarcados = itensDoGrupo.every(function (exame) {
+            return examesSelecionados.has(String(exame.id));
+        });
+
+        setExamesSelecionados(function (selecoesAtuais) {
+            const novoConjunto = new Set(selecoesAtuais);
+            for (let i = 0; i < itensDoGrupo.length; i++) {
+                const idTexto = String(itensDoGrupo[i].id);
+                if (todosDoGrupoMarcados) {
+                    novoConjunto.delete(idTexto);
+                } else {
+                    novoConjunto.add(idTexto);
+                }
+            }
+            return novoConjunto;
+        });
+    }
+
+    // limpa todos os filtros e volta a exibicao para o estado inicial
     function limparTodosOsFiltros() {
         setTermoDeBusca('');
         setFiltroResultado('');
         setDataInicio('');
         setDataFim('');
+        setCriterioAgrupamento('nenhum');
         setPaginaAtual(1);
         setExamesSelecionados(new Set());
     }
 
-    // Validação de datas
+    // checagem de validade das datas preenchidas
     const dataInicialInvalida = Boolean(dataInicio && !dataPermitida(dataInicio));
     const dataFinalInvalida = Boolean(dataFim && !dataPermitida(dataFim));
     const dataInvalida = dataInicialInvalida || dataFinalInvalida;
     const periodoInvalido = Boolean(dataInicio && dataFim && dataInicio > dataFim);
 
-    const filtrosAtivos = Boolean(termoDeBusca || filtroResultado || dataInicio || dataFim);
+    const filtrosAtivos = Boolean(
+        termoDeBusca ||
+        filtroResultado ||
+        dataInicio ||
+        dataFim ||
+        criterioAgrupamento !== 'nenhum'
+    );
 
-    // Filtragem e ordenação dos exames
+    // aplica a filtragem e ordenacao na lista de exames
     let examesFiltrados = [];
     if (!periodoInvalido && !dataInvalida) {
         examesFiltrados = filtrarExames(listaDeExames, {
@@ -371,7 +519,7 @@ export default function Historico() {
 
     const examesOrdenados = ordenarExames(examesFiltrados, criterioOrdenacao);
 
-    // Paginação com if/else explícito
+    // calcula a paginacao usando if/else explicito
     let totalPaginas = 1;
     if (itensPorPagina !== 'todos') {
         const limitePorPagina = Number(itensPorPagina);
@@ -396,6 +544,9 @@ export default function Historico() {
         );
     }
 
+    // separa os exames visiveis em grupos caso o usuario tenha escolhido agrupar
+    const gruposDeExamesVisiveis = agruparExames(examesVisiveis, criterioAgrupamento);
+
     const todosDaPagina = examesVisiveis.length > 0 && examesVisiveis.every(function (exame) {
         return examesSelecionados.has(String(exame.id));
     });
@@ -404,7 +555,7 @@ export default function Historico() {
         return examesSelecionados.has(String(exame.id));
     });
 
-    const pdfOcupado = gerandoRelatoriosLote || pdfEmGeracaoId !== null;
+    const acaoOcupada = gerandoRelatoriosLote || pdfEmGeracaoId !== null || excluindoId !== null || excluindoEmLote;
 
     useEffect(function () {
         if (checkboxCabecalhoRef.current) {
@@ -412,7 +563,7 @@ export default function Historico() {
         }
     }, [algunsDaPagina, todosDaPagina, carregando]);
 
-    // Totalizadores estatísticos para os cartões
+    // contadores para os cartoes de resumo no final da pagina
     const totalExamesGeral = listaDeExames.length;
     const quantidadeNormais = listaDeExames.filter(function (exame) {
         return (exame.resultado_ia || '').toUpperCase() === 'NORMAL';
@@ -421,7 +572,7 @@ export default function Historico() {
         return (exame.resultado_ia || '').toUpperCase() === 'PNEUMONIA';
     }).length;
 
-    // Textos descritivos sem operador ternário inline
+    // textos auxiliares preparados com if/else para evitar operador ternario no JSX
     let textoBotaoPaginacao = 'Mostrar todos';
     if (itensPorPagina === 'todos') {
         textoBotaoPaginacao = 'Voltar à paginação';
@@ -432,9 +583,21 @@ export default function Historico() {
         textoBotaoLote = 'Gerando relatórios...';
     }
 
+    let textoBotaoExcluirLote = 'Excluir selecionados';
+    if (excluindoEmLote) {
+        textoBotaoExcluirLote = 'Excluindo...';
+    }
+
     let mensagemSemExames = 'Nenhum exame cadastrado ainda no seu histórico.';
     if (filtrosAtivos) {
         mensagemSemExames = 'Nenhum exame corresponde aos filtros aplicados.';
+    }
+
+    let tituloCheckboxPagina = 'Selecionar ou desmarcar todos os exames desta página';
+    let rotuloCheckboxPagina = 'Selecionar página';
+    if (algunsDaPagina && !todosDaPagina) {
+        tituloCheckboxPagina = 'Parte dos exames desta página está selecionada. Clique para selecionar todos.';
+        rotuloCheckboxPagina = 'Seleção parcial';
     }
 
     return (
@@ -487,7 +650,7 @@ export default function Historico() {
                         aria-label="Buscar por paciente, ID do exame ou resultado"
                         value={termoDeBusca}
                         onChange={function (evento) { atualizarFiltro(setTermoDeBusca, evento.target.value); }}
-                        disabled={gerandoRelatoriosLote}
+                        disabled={acaoOcupada}
                     />
 
                     <Link to="/novo-exame" className="botao-novo-exame-historico">
@@ -502,11 +665,14 @@ export default function Historico() {
                             id="historico-resultado"
                             value={filtroResultado}
                             onChange={function (evento) { atualizarFiltro(setFiltroResultado, evento.target.value); }}
-                            disabled={gerandoRelatoriosLote}
+                            disabled={acaoOcupada}
                         >
                             <option value="">Todos</option>
-                            <option value="NORMAL">Normal</option>
-                            <option value="PNEUMONIA">Pneumonia</option>
+                            <option value="NORMAL">Pulmão Normal</option>
+                            <option value="PNEUMONIA">Pneumonia (Todas)</option>
+                            <option value="BACTERIAL">Pneumonia Bacteriana</option>
+                            <option value="VIRAL">Pneumonia Viral</option>
+                            <option value="INCONCLUSIVO">Inconclusivo (&lt; 70%)</option>
                         </select>
                     </div>
 
@@ -525,7 +691,7 @@ export default function Historico() {
                                     atualizarFiltro(setDataInicio, '');
                                 }
                             }}
-                            disabled={gerandoRelatoriosLote}
+                            disabled={acaoOcupada}
                         />
                     </div>
 
@@ -544,7 +710,7 @@ export default function Historico() {
                                     atualizarFiltro(setDataFim, '');
                                 }
                             }}
-                            disabled={gerandoRelatoriosLote}
+                            disabled={acaoOcupada}
                         />
                     </div>
 
@@ -557,7 +723,7 @@ export default function Historico() {
                                 setCriterioOrdenacao(evento.target.value);
                                 setPaginaAtual(1);
                             }}
-                            disabled={gerandoRelatoriosLote}
+                            disabled={acaoOcupada}
                         >
                             <option value="recentes">Mais recentes</option>
                             <option value="antigos">Mais antigos</option>
@@ -565,11 +731,30 @@ export default function Historico() {
                         </select>
                     </div>
 
+                    <div className="filtro-historico">
+                        <label htmlFor="historico-agrupamento">Agrupar por</label>
+                        <select
+                            id="historico-agrupamento"
+                            value={criterioAgrupamento}
+                            onChange={function (evento) {
+                                setCriterioAgrupamento(evento.target.value);
+                                setPaginaAtual(1);
+                            }}
+                            disabled={acaoOcupada}
+                        >
+                            <option value="nenhum">Sem agrupamento</option>
+                            <option value="paciente">Por Paciente</option>
+                            <option value="diagnostico">Por Diagnóstico / Subtipo</option>
+                            <option value="confianca">Por Faixa de Confiança</option>
+                            <option value="data">Por Mês / Ano</option>
+                        </select>
+                    </div>
+
                     <button
                         className="btn-ver-laudo"
                         type="button"
                         onClick={limparTodosOsFiltros}
-                        disabled={!filtrosAtivos || gerandoRelatoriosLote}
+                        disabled={!filtrosAtivos || acaoOcupada}
                     >
                         Limpar filtros
                     </button>
@@ -577,6 +762,7 @@ export default function Historico() {
                     <button
                         className="btn-ver-laudo"
                         type="button"
+                        disabled={acaoOcupada}
                         onClick={function () {
                             if (itensPorPagina === 'todos') {
                                 setItensPorPagina('10');
@@ -617,7 +803,7 @@ export default function Historico() {
                         <button
                             className="btn-ver-laudo"
                             type="button"
-                            disabled={pdfOcupado}
+                            disabled={acaoOcupada}
                             onClick={function () {
                                 const todosIds = examesOrdenados.map(function (exame) {
                                     return String(exame.id);
@@ -631,7 +817,7 @@ export default function Historico() {
                         <button
                             className="btn-ver-laudo"
                             type="button"
-                            disabled={examesSelecionados.size === 0 || pdfOcupado}
+                            disabled={examesSelecionados.size === 0 || acaoOcupada}
                             onClick={function () {
                                 setExamesSelecionados(new Set());
                             }}
@@ -642,10 +828,19 @@ export default function Historico() {
                         <button
                             className="btn-ver-laudo"
                             type="button"
-                            disabled={examesSelecionados.size === 0 || pdfOcupado}
+                            disabled={examesSelecionados.size === 0 || acaoOcupada}
                             onClick={baixarRelatoriosEmLote}
                         >
                             {textoBotaoLote}
+                        </button>
+
+                        <button
+                            className="btn-excluir-exame"
+                            type="button"
+                            disabled={examesSelecionados.size === 0 || acaoOcupada}
+                            onClick={apagarSelecionadosEmLote}
+                        >
+                            {textoBotaoExcluirLote}
                         </button>
                     </div>
                 )}
@@ -666,8 +861,8 @@ export default function Historico() {
                                                 ref={checkboxCabecalhoRef}
                                                 checked={todosDaPagina}
                                                 aria-label="Selecionar exames desta página"
-                                                title={algunsDaPagina && !todosDaPagina ? 'Parte dos exames desta página está selecionada. Clique para selecionar todos.' : 'Selecionar ou desmarcar todos os exames desta página'}
-                                                disabled={pdfOcupado}
+                                                title={tituloCheckboxPagina}
+                                                disabled={acaoOcupada}
                                                 onChange={function (evento) {
                                                     setExamesSelecionados(function (selecoesAtuais) {
                                                         const novasSelecoes = new Set(selecoesAtuais);
@@ -683,7 +878,7 @@ export default function Historico() {
                                                 }}
                                             />
                                             <span className="rotulo-selecao-pagina">
-                                                {algunsDaPagina && !todosDaPagina ? 'Seleção parcial' : 'Selecionar página'}
+                                                {rotuloCheckboxPagina}
                                             </span>
                                         </th>
                                         <th>Paciente</th>
@@ -695,81 +890,142 @@ export default function Historico() {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {examesVisiveis.map(function (exame) {
-                                        const dataFormatada = new Date(exame.data_exame).toLocaleString('pt-BR');
+                                    {gruposDeExamesVisiveis.map(function (grupo) {
+                                        // verifica se todos os exames deste grupo ja estao selecionados
+                                        const todosDoGrupoMarcados = grupo.itens.every(function (item) {
+                                            return examesSelecionados.has(String(item.id));
+                                        });
 
-                                        let textoConfianca = 'N/A';
-                                        if (exame.confianca_resultado) {
-                                            textoConfianca = Number(exame.confianca_resultado).toFixed(1) + '%';
+                                        let textoBotaoGrupo = 'Selecionar grupo';
+                                        if (todosDoGrupoMarcados) {
+                                            textoBotaoGrupo = 'Desmarcar grupo';
                                         }
 
-                                        let nomePaciente = 'Não informado';
-                                        if (exame.nome_paciente_temp) {
-                                            nomePaciente = exame.nome_paciente_temp;
+                                        let textoQuantidadeGrupo = grupo.itens.length + ' exames';
+                                        if (grupo.itens.length === 1) {
+                                            textoQuantidadeGrupo = '1 exame';
                                         }
-
-                                        let idExame = 'Não informado';
-                                        if (exame.codigo_exame_temp) {
-                                            idExame = exame.codigo_exame_temp;
-                                        }
-
-                                        let textoSubtipo = '';
-                                        if (exame.subtipo_ia) {
-                                            textoSubtipo = ` - ${exame.subtipo_ia}`;
-                                        }
-
-                                        let textoBotaoPdf = 'Gerar PDF';
-                                        if (pdfEmGeracaoId === exame.id) {
-                                            textoBotaoPdf = 'Gerando...';
-                                        }
-
-                                        const estaSelecionado = examesSelecionados.has(String(exame.id));
 
                                         return (
-                                            <tr key={exame.id}>
-                                                <td>
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={estaSelecionado}
-                                                        aria-label={`Selecionar exame ${idExame}`}
-                                                        disabled={pdfOcupado}
-                                                        onChange={function (evento) {
-                                                            alternarSelecaoDoExame(exame.id, evento.target.checked);
-                                                        }}
-                                                    />
-                                                </td>
-                                                <td>
-                                                    <strong>{nomePaciente}</strong>
-                                                </td>
-                                                <td>{idExame}</td>
-                                                <td>{dataFormatada}</td>
-                                                <td>
-                                                    <span className={obterClasseEstiloDoResultado(exame.resultado_ia)}>
-                                                        {exame.resultado_ia}{textoSubtipo}
-                                                    </span>
-                                                </td>
-                                                <td>{textoConfianca}</td>
-                                                <td>
-                                                    <div className="acoes-historico">
-                                                        <button
-                                                            className="btn-ver-laudo"
-                                                            onClick={function () { abrirDetalhesDoLaudo(exame); }}
-                                                            title="Ver laudo completo e imagem"
-                                                        >
-                                                            Ver Laudo
-                                                        </button>
-                                                        <button
-                                                            className="btn-ver-laudo"
-                                                            type="button"
-                                                            onClick={function () { baixarPdfIndividual(exame); }}
-                                                            disabled={pdfOcupado}
-                                                            aria-label={`Gerar PDF do exame ${idExame}`}
-                                                        >
-                                                            {textoBotaoPdf}
-                                                        </button>
-                                                    </div>
-                                                </td>
-                                            </tr>
+                                            <React.Fragment key={grupo.chaveGrupo}>
+                                                {criterioAgrupamento !== 'nenhum' && (
+                                                    <tr className="linha-grupo-historico">
+                                                        <td colSpan={7}>
+                                                            <div className="cabecalho-grupo-historico">
+                                                                <div className="info-grupo-historico">
+                                                                    <strong>{grupo.tituloGrupo}</strong>
+                                                                    <span className="contador-grupo-historico">
+                                                                        {textoQuantidadeGrupo}
+                                                                    </span>
+                                                                </div>
+                                                                <button
+                                                                    type="button"
+                                                                    className="botao-selecionar-grupo"
+                                                                    disabled={acaoOcupada}
+                                                                    onClick={function () {
+                                                                        alternarSelecaoDoGrupo(grupo.itens);
+                                                                    }}
+                                                                >
+                                                                    {textoBotaoGrupo}
+                                                                </button>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                )}
+
+                                                {grupo.itens.map(function (exame) {
+                                                    const dataFormatada = new Date(exame.data_exame).toLocaleString('pt-BR');
+
+                                                    let textoConfianca = 'N/A';
+                                                    if (exame.confianca_resultado) {
+                                                        textoConfianca = Number(exame.confianca_resultado).toFixed(1) + '%';
+                                                    }
+
+                                                    let nomePaciente = 'Não informado';
+                                                    if (exame.nome_paciente_temp) {
+                                                        nomePaciente = exame.nome_paciente_temp;
+                                                    }
+
+                                                    let idExame = 'Não informado';
+                                                    if (exame.codigo_exame_temp) {
+                                                        idExame = exame.codigo_exame_temp;
+                                                    }
+
+                                                    let textoSubtipo = '';
+                                                    if (exame.subtipo_ia) {
+                                                        textoSubtipo = ` - ${exame.subtipo_ia}`;
+                                                    }
+
+                                                    let textoBotaoPdf = 'Gerar PDF';
+                                                    if (pdfEmGeracaoId === exame.id) {
+                                                        textoBotaoPdf = 'Gerando...';
+                                                    }
+
+                                                    let textoBotaoExcluir = 'Excluir';
+                                                    if (excluindoId === exame.id) {
+                                                        textoBotaoExcluir = 'Excluindo...';
+                                                    }
+
+                                                    const estaSelecionado = examesSelecionados.has(String(exame.id));
+
+                                                    return (
+                                                        <tr key={exame.id}>
+                                                            <td>
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={estaSelecionado}
+                                                                    aria-label={`Selecionar exame ${idExame}`}
+                                                                    disabled={acaoOcupada}
+                                                                    onChange={function (evento) {
+                                                                        alternarSelecaoDoExame(exame.id, evento.target.checked);
+                                                                    }}
+                                                                />
+                                                            </td>
+                                                            <td>
+                                                                <strong>{nomePaciente}</strong>
+                                                            </td>
+                                                            <td>{idExame}</td>
+                                                            <td>{dataFormatada}</td>
+                                                            <td>
+                                                                <span className={obterClasseEstiloDoResultado(exame.resultado_ia)}>
+                                                                    {exame.resultado_ia}{textoSubtipo}
+                                                                </span>
+                                                            </td>
+                                                            <td>{textoConfianca}</td>
+                                                            <td>
+                                                                <div className="acoes-historico">
+                                                                    <button
+                                                                        className="btn-ver-laudo"
+                                                                        onClick={function () { abrirDetalhesDoLaudo(exame); }}
+                                                                        title="Ver laudo completo e imagem"
+                                                                    >
+                                                                        Ver Laudo
+                                                                    </button>
+                                                                    <button
+                                                                        className="btn-ver-laudo"
+                                                                        type="button"
+                                                                        onClick={function () { baixarPdfIndividual(exame); }}
+                                                                        disabled={acaoOcupada}
+                                                                        aria-label={`Gerar PDF do exame ${idExame}`}
+                                                                    >
+                                                                        {textoBotaoPdf}
+                                                                    </button>
+                                                                    <button
+                                                                        className="btn-excluir-exame"
+                                                                        type="button"
+                                                                        onClick={function () { apagarExameIndividual(exame); }}
+                                                                        disabled={acaoOcupada}
+                                                                        aria-label={`Excluir exame ${idExame}`}
+                                                                        title="Excluir este exame"
+                                                                    >
+                                                                        {textoBotaoExcluir}
+                                                                    </button>
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+                                                    );
+                                                })}
+                                            </React.Fragment>
                                         );
                                     })}
                                 </tbody>

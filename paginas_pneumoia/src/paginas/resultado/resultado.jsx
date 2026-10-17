@@ -11,6 +11,7 @@ import {
 } from '../../lib/rascunhos';
 import RadiografiaZoom from '../../componentes/RadiografiaZoom';
 import logoPneumoIA from '../../assets/PneumoIA.png';
+import ApoioDecisaoClinica from '../../componentes/ApoioDecisaoClinica';
 import '../dashboard/style.css';
 import './style.css';
 
@@ -400,6 +401,18 @@ export default function Resultado() {
                                 Imagem indisponível
                             </div>
                         )}
+
+                        {/* Painel de orientação clínica posicionado abaixo do Raio-X para equilibrar as duas colunas da tela */}
+                        <ApoioDecisaoClinica
+                            resultado={resultado}
+                            onInserirObservacoes={function (textoGerado) {
+                                let novoTextoObservacoes = textoGerado;
+                                if (observacoesRelatorio && observacoesRelatorio.trim()) {
+                                    novoTextoObservacoes = observacoesRelatorio.trim() + '\n\n' + textoGerado;
+                                }
+                                atualizarCampoDoRelatorio('observacoes', novoTextoObservacoes);
+                            }}
+                        />
                     </div>
 
                     <div className="resultado-dados">
