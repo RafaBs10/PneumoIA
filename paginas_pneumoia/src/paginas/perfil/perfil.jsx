@@ -22,6 +22,7 @@ export default function Perfil() {
     const [setorPadrao, setSetorPadrao] = useState('');
     const [observacaoPadrao, setObservacaoPadrao] = useState('');
 
+    const [senhaAtual, setSenhaAtual] = useState('');
     const [novaSenha, setNovaSenha] = useState('');
     const [confirmarNovaSenha, setConfirmarNovaSenha] = useState('');
 
@@ -143,14 +144,14 @@ export default function Perfil() {
         }
     }
 
-    // troca a senha da conta no supabase
+    // confere a senha antiga primeiro e so depois troca pela senha nova no supabase
     async function atualizarSenhaDaConta(evento) {
         evento.preventDefault();
         setMensagemErro('');
         setMensagemSucesso('');
 
-        if (!novaSenha || !confirmarNovaSenha) {
-            setMensagemErro('Preencha a nova senha nos dois campos para alterar.');
+        if (!senhaAtual || !novaSenha || !confirmarNovaSenha) {
+            setMensagemErro('Preencha a senha atual e a nova senha nos campos abaixo para alterar.');
             return;
         }
 
@@ -160,13 +161,28 @@ export default function Perfil() {
         }
 
         if (novaSenha !== confirmarNovaSenha) {
-            setMensagemErro('As senhas digitadas não são iguais.');
+            setMensagemErro('As novas senhas digitadas não são iguais.');
+            return;
+        }
+
+        if (senhaAtual === novaSenha) {
+            setMensagemErro('A nova senha precisa ser diferente da senha atual.');
             return;
         }
 
         setSalvandoSenha(true);
 
         try {
+            // confere se a senha atual digitada esta certa antes de deixar trocar
+            const { error: erroSenhaAtual } = await supabase.auth.signInWithPassword({
+                email: emailConta,
+                password: senhaAtual
+            });
+
+            if (erroSenhaAtual) {
+                throw new Error('A senha atual informada está incorreta.');
+            }
+
             const { error: erroUpdateSenha } = await supabase.auth.updateUser({
                 password: novaSenha
             });
@@ -175,6 +191,7 @@ export default function Perfil() {
                 throw new Error(erroUpdateSenha.message);
             }
 
+            setSenhaAtual('');
             setNovaSenha('');
             setConfirmarNovaSenha('');
             setMensagemSucesso('Senha alterada com sucesso!');
@@ -415,8 +432,19 @@ export default function Perfil() {
                             <form className="cartao-perfil" onSubmit={atualizarSenhaDaConta}>
                                 <h2 className="titulo-cartao-perfil">Alterar Senha</h2>
                                 <p className="subtitulo-cartao-perfil">
-                                    Preencha abaixo caso queira trocar sua senha de entrada no sistema.
+                                    Confirme sua senha atual para definir uma nova senha de acesso.
                                 </p>
+
+                                <div className="campo-perfil">
+                                    <label htmlFor="perfil-senha-atual">Senha atual</label>
+                                    <input
+                                        id="perfil-senha-atual"
+                                        type="password"
+                                        value={senhaAtual}
+                                        onChange={function (evento) { setSenhaAtual(evento.target.value); }}
+                                        placeholder="Digite sua senha atual"
+                                    />
+                                </div>
 
                                 <div className="campo-perfil">
                                     <label htmlFor="perfil-nova-senha">Nova senha</label>
