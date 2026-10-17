@@ -443,6 +443,10 @@ export default function NovoExame() {
                         <span className="icone-menu">⏱</span>
                         Histórico
                     </Link>
+                    <Link to="/perfil" className="item-menu">
+                        <span className="icone-menu">👤</span>
+                        Meu Perfil
+                    </Link>
                 </nav>
             </aside>
 

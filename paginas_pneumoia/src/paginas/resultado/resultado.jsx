@@ -118,6 +118,8 @@ export default function Resultado() {
                 let observacoesIniciais = '';
                 if (dadosSalvos && dadosSalvos.observacoes) {
                     observacoesIniciais = dadosSalvos.observacoes;
+                } else if (preferenciasMedico.observacaoPadrao) {
+                    observacoesIniciais = preferenciasMedico.observacaoPadrao;
                 }
 
                 const camposCarregados = {
@@ -178,7 +180,9 @@ export default function Resultado() {
             salvarRelatorioLocal(usuarioId, identificadorRelatorio, camposAtualizados);
 
             if (nomeDoCampo !== 'observacoes') {
+                const preferenciasAtuais = lerPreferenciasLocais(usuarioId, 'medico') || {};
                 salvarPreferenciasLocais(usuarioId, 'medico', {
+                    ...preferenciasAtuais,
                     medicoNome: camposAtualizados.medicoNome,
                     crm: camposAtualizados.crm,
                     instituicao: camposAtualizados.instituicao
@@ -222,6 +226,9 @@ export default function Resultado() {
                         </Link>
                         <Link to="/historico" className="item-menu">
                             <span className="icone-menu">⏱</span> Histórico
+                        </Link>
+                        <Link to="/perfil" className="item-menu">
+                            <span className="icone-menu">👤</span> Meu Perfil
                         </Link>
                     </nav>
                 </aside>
@@ -371,6 +378,10 @@ export default function Resultado() {
                     <Link to="/historico" className="item-menu">
                         <span className="icone-menu">⏱</span>
                         Histórico
+                    </Link>
+                    <Link to="/perfil" className="item-menu">
+                        <span className="icone-menu">👤</span>
+                        Meu Perfil
                     </Link>
                 </nav>
             </aside>
