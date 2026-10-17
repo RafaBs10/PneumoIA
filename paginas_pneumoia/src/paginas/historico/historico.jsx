@@ -347,7 +347,7 @@ export default function Historico() {
     async function baixarRelatoriosEmLote() {
         if (gerandoRelatoriosLote || pdfEmGeracaoId !== null || excluindoId !== null || excluindoEmLote || examesSelecionados.size === 0) return;
 
-        const listaSelecionados = examesOrdenados.filter(function (exame) {
+        const listaSelecionados = listaDeExames.filter(function (exame) {
             return examesSelecionados.has(String(exame.id));
         });
 
@@ -988,8 +988,10 @@ export default function Historico() {
                                                     }
 
                                                     let textoSubtipo = '';
-                                                    if (exame.subtipo_ia) {
-                                                        textoSubtipo = ` - ${exame.subtipo_ia}`;
+                                                    const subtipoValido = exame.subtipo_ia && String(exame.subtipo_ia).toUpperCase() !== 'NORMAL';
+                                                    if (subtipoValido) {
+                                                        const subtipoLimpo = String(exame.subtipo_ia).replace('_PNEUMONIA', '');
+                                                        textoSubtipo = ` - ${subtipoLimpo}`;
                                                     }
 
                                                     let textoBotaoPdf = 'Gerar PDF';

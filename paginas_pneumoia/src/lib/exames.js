@@ -13,6 +13,13 @@ export function dadosResultado(exame) {
         chaveDoRelatorio = exame.imagem_url;
     }
 
+    let subtipoFormatado = exame.subtipo_ia;
+    let confiancaSubtipoFormatada = exame.confianca_subtipo;
+    if (String(exame.resultado_ia || '').toUpperCase() === 'PNEUMONIA' && String(exame.subtipo_ia || '').toUpperCase() === 'NORMAL') {
+        subtipoFormatado = null;
+        confiancaSubtipoFormatada = null;
+    }
+
     return {
         registroId: exame.id,
         chaveExame: String(exame.id),
@@ -20,8 +27,8 @@ export function dadosResultado(exame) {
         resultado: {
             resultado: exame.resultado_ia,
             confianca: exame.confianca_resultado,
-            subtipo: exame.subtipo_ia,
-            confianca_subtipo: exame.confianca_subtipo
+            subtipo: subtipoFormatado,
+            confianca_subtipo: confiancaSubtipoFormatada
         },
         previewUrl: exame.imagem_url,
         idPaciente: exame.codigo_exame_temp,

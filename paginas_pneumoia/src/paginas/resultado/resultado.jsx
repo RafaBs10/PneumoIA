@@ -9,6 +9,7 @@ import {
     lerPreferenciasLocais,
     salvarPreferenciasLocais
 } from '../../lib/rascunhos';
+import { dadosResultado } from '../../lib/exames';
 import RadiografiaZoom from '../../componentes/RadiografiaZoom';
 import logoPneumoIA from '../../assets/PneumoIA.png';
 import ApoioDecisaoClinica from '../../componentes/ApoioDecisaoClinica';
@@ -101,6 +102,37 @@ export default function Resultado() {
                     }
                 } else {
                     dadosRecuperados = await restaurarResultado(usuarioLogado.id, chaveNaUrl);
+                }
+
+                if (!componenteAtivo) return;
+
+                // Se não encontrou no cache local do navegador, tenta carregar diretamente do Supabase
+                if ((!dadosRecuperados || !dadosRecuperados.resultado) && chaveNaUrl) {
+                    try {
+                        let consulta = supabase
+                            .from('exames')
+                            .select('*')
+                            .eq('medico_id', usuarioLogado.id);
+
+                        if (/^\d+$/.test(chaveNaUrl)) {
+                            consulta = consulta.eq('id', Number(chaveNaUrl));
+                        } else {
+                            consulta = consulta.eq('id', chaveNaUrl);
+                        }
+
+                        const { data: exameDoBanco } = await consulta.maybeSingle();
+
+                        if (exameDoBanco) {
+                            dadosRecuperados = dadosResultado(exameDoBanco);
+                            try {
+                                await guardarResultado(usuarioLogado.id, dadosRecuperados);
+                            } catch {
+                                // cache local opcional
+                            }
+                        }
+                    } catch {
+                        // segue para mensagem de erro caso falhe a consulta
+                    }
                 }
 
                 if (!componenteAtivo) return;
@@ -201,8 +233,12 @@ export default function Resultado() {
         }
 
         try {
-            const identificadorRelatorio = dadosDoExame.chaveRelatorio || dadosDoExame.previewUrl || dadosDoExame.chaveExame;
-            salvarRelatorioLocal(usuarioId, identificadorRelatorio, camposAtualizados);
+            if (dadosDoExame) {
+                const identificadorRelatorio = dadosDoExame.chaveRelatorio || dadosDoExame.previewUrl || dadosDoExame.chaveExame;
+                if (identificadorRelatorio) {
+                    salvarRelatorioLocal(usuarioId, identificadorRelatorio, camposAtualizados);
+                }
+            }
 
             if (nomeDoCampo !== 'observacoes') {
                 const preferenciasAtuais = lerPreferenciasLocais(usuarioId, 'medico') || {};
@@ -325,17 +361,21 @@ export default function Resultado() {
         setGerandoPdf(valor);
     }
 
-    // Retorna o diagnóstico legível em português
+    // Retorna o diagnóstico legível em português (evitando que apareça 'Pneumonia Normal')
     function obterTextoDoDiagnostico() {
-        if (resultado.resultado === 'NORMAL') {
+        const resultadoGeral = String(resultado.resultado || '').toUpperCase();
+        if (resultadoGeral === 'NORMAL') {
             return 'Pulmão Normal';
         }
 
         if (resultado.subtipo) {
-            const subtipoLimpo = resultado.subtipo.replace('_PNEUMONIA', '').replace('_', ' ');
-            const primeiraLetra = subtipoLimpo.charAt(0).toUpperCase();
-            const restante = subtipoLimpo.slice(1).toLowerCase();
-            return `Suspeita de Pneumonia ${primeiraLetra}${restante}`;
+            const subtipoTexto = String(resultado.subtipo).toUpperCase().replace('_PNEUMONIA', '').trim();
+            if (subtipoTexto.includes('BACTERIAL') || subtipoTexto.includes('BACTERIANA')) {
+                return 'Suspeita de Pneumonia Bacteriana';
+            }
+            if (subtipoTexto.includes('VIRAL')) {
+                return 'Suspeita de Pneumonia Viral';
+            }
         }
 
         return 'Suspeita de Pneumonia';
@@ -350,20 +390,55 @@ export default function Resultado() {
         }
     }
 
-    // Tratamento dos valores numéricos de confiança com if/else explícito
-    let confiancaNumerica = 0;
-    if (resultado.confianca) {
-        confiancaNumerica = Number(resultado.confianca);
+    // Converte confianca vinda como numero, decimal (0-1) ou texto com '%' para numero de 0 a 100
+    function converterParaPorcentagem(valor) {
+        if (valor === undefined || valor === null || valor === '') {
+            return 0;
+        }
+        if (typeof valor === 'number') {
+            if (Number.isNaN(valor)) return 0;
+            if (valor > 0 && valor <= 1) return valor * 100;
+            return valor;
+        }
+        const textoSemSimbolos = String(valor).replace('%', '').replace(',', '.').trim();
+        const numero = parseFloat(textoSemSimbolos);
+        if (Number.isNaN(numero)) {
+            return 0;
+        }
+        if (numero > 0 && numero <= 1) {
+            return numero * 100;
+        }
+        return numero;
     }
 
-    let confiancaSubtipoNumerica = 0;
-    if (resultado.confianca_subtipo) {
-        confiancaSubtipoNumerica = Number(resultado.confianca_subtipo);
-    }
+    const confiancaNumerica = converterParaPorcentagem(resultado.confianca);
+    const confiancaSubtipoNumerica = converterParaPorcentagem(resultado.confianca_subtipo);
 
     let textoConfiancaExibicao = 'N/A';
     if (confiancaNumerica > 0) {
         textoConfiancaExibicao = confiancaNumerica.toFixed(1) + '%';
+    }
+
+    let textoConfiancaSubtipoExibicao = 'N/A';
+    if (confiancaSubtipoNumerica > 0) {
+        textoConfiancaSubtipoExibicao = confiancaSubtipoNumerica.toFixed(1) + '%';
+    }
+
+    const resultadoIaGeral = String(resultado.resultado || '').toUpperCase();
+    const ehPneumonia = resultadoIaGeral === 'PNEUMONIA';
+
+    let nomeSubtipoLegivel = '';
+    let temSubtipoValido = false;
+
+    if (ehPneumonia && resultado.subtipo) {
+        const subtipoTexto = String(resultado.subtipo).toUpperCase().replace('_PNEUMONIA', '').trim();
+        if (subtipoTexto.includes('BACTERIAL') || subtipoTexto.includes('BACTERIANA')) {
+            nomeSubtipoLegivel = 'Pneumonia Bacteriana';
+            temSubtipoValido = true;
+        } else if (subtipoTexto.includes('VIRAL')) {
+            nomeSubtipoLegivel = 'Pneumonia Viral';
+            temSubtipoValido = true;
+        }
     }
 
     let textoBotaoPdf = 'Gerar PDF';
@@ -474,28 +549,46 @@ export default function Resultado() {
                             <p className="resultado-card-diagnostico" style={{ color: obterCorDoDiagnostico() }}>
                                 {obterTextoDoDiagnostico()}
                             </p>
-                            <p className="resultado-card-confianca-label">Confiança Geral da Detecção</p>
-                            <div className="resultado-barra-container">
-                                <div
-                                    className="resultado-barra-preenchimento"
-                                    style={{
-                                        width: `${Math.min(100, Math.max(0, confiancaNumerica))}%`,
-                                        background: obterCorDoDiagnostico()
-                                    }}
-                                />
-                            </div>
-                            <p className="resultado-confianca-valor" style={{ color: obterCorDoDiagnostico() }}>
-                                {textoConfiancaExibicao}
-                            </p>
 
-                            {resultado.subtipo && (
-                                <div className="resultado-subtipo">
-                                    <p className="resultado-card-confianca-label">
-                                        Subtipo Identificado: {resultado.subtipo.replace('_PNEUMONIA', '')}
-                                    </p>
-                                    <p className="resultado-confianca-valor" style={{ color: obterCorDoDiagnostico() }}>
-                                        {confiancaSubtipoNumerica > 0 ? confiancaSubtipoNumerica.toFixed(1) + '%' : ''}
-                                    </p>
+                            {/* Barra de Progresso 1: Confiança Geral do Diagnóstico */}
+                            <div className="resultado-metrica-bloco">
+                                <div className="resultado-metrica-cabecalho">
+                                    <span className="resultado-metrica-rotulo">Confiança da Detecção</span>
+                                    <span className="resultado-metrica-porcentagem" style={{ color: obterCorDoDiagnostico() }}>
+                                        {textoConfiancaExibicao}
+                                    </span>
+                                </div>
+                                <div className="resultado-barra-container" role="progressbar" aria-valuenow={confiancaNumerica} aria-valuemin="0" aria-valuemax="100">
+                                    <div
+                                        className="resultado-barra-preenchimento"
+                                        style={{
+                                            width: `${Math.min(100, Math.max(0, confiancaNumerica))}%`,
+                                            backgroundColor: obterCorDoDiagnostico()
+                                        }}
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Barra de Progresso 2: Subtipo de Pneumonia (Bacteriana vs Viral) */}
+                            {temSubtipoValido && (
+                                <div className="resultado-metrica-bloco resultado-metrica-subtipo">
+                                    <div className="resultado-metrica-cabecalho">
+                                        <span className="resultado-metrica-rotulo">
+                                            Subtipo Identificado: <strong>{nomeSubtipoLegivel}</strong>
+                                        </span>
+                                        <span className="resultado-metrica-porcentagem" style={{ color: '#2563eb' }}>
+                                            {textoConfiancaSubtipoExibicao}
+                                        </span>
+                                    </div>
+                                    <div className="resultado-barra-container" role="progressbar" aria-valuenow={confiancaSubtipoNumerica} aria-valuemin="0" aria-valuemax="100">
+                                        <div
+                                            className="resultado-barra-preenchimento"
+                                            style={{
+                                                width: `${Math.min(100, Math.max(0, confiancaSubtipoNumerica))}%`,
+                                                backgroundColor: '#2563eb'
+                                            }}
+                                        />
+                                    </div>
                                 </div>
                             )}
                         </div>

@@ -91,29 +91,49 @@
     margin-top: 4px;
 }
 
+.resultado-metrica-bloco {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.resultado-metrica-cabecalho {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.resultado-metrica-rotulo {
+    font-size: 13px;
+    color: #4b5563;
+    font-weight: 500;
+}
+
+.resultado-metrica-porcentagem {
+    font-size: 14px;
+    font-weight: 700;
+}
+
 .resultado-barra-container {
     width: 100%;
-    height: 6px;
+    height: 10px;
     background: #e2e8f0;
     border-radius: 99px;
     overflow: hidden;
+    position: relative;
 }
 
 .resultado-barra-preenchimento {
     height: 100%;
     border-radius: 99px;
-    transition: width 0.6s ease;
+    min-width: 0;
+    transition: width 0.5s ease-in-out;
 }
 
-.resultado-confianca-valor {
-    font-size: 13px;
-    font-weight: 700;
-    text-align: right;
-}
-
-.resultado-subtipo {
-    margin-top: 8px;
-    padding-top: 8px;
+.resultado-metrica-subtipo {
+    margin-top: 14px;
+    padding-top: 12px;
     border-top: 1px solid #dbeafe;
 }
 

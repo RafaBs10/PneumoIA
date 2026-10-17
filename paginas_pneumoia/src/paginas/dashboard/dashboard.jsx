@@ -145,6 +145,27 @@ export default function Dashboard() {
     const totalExames = todosOsExames.length;
     const examesRecentes = todosOsExames.slice(0, 5);
 
+    // calcula quantos exames foram realizados na data de hoje
+    const dataHoje = new Date();
+    const anoHoje = dataHoje.getFullYear();
+    const mesHoje = String(dataHoje.getMonth() + 1).padStart(2, '0');
+    const diaHoje = String(dataHoje.getDate()).padStart(2, '0');
+    const textoDataHoje = `${anoHoje}-${mesHoje}-${diaHoje}`;
+
+    const examesDeHoje = todosOsExames.filter(function (exame) {
+        if (!exame.data_exame) {
+            return false;
+        }
+        const dataExame = new Date(exame.data_exame);
+        if (Number.isNaN(dataExame.getTime())) {
+            return false;
+        }
+        const ano = dataExame.getFullYear();
+        const mes = String(dataExame.getMonth() + 1).padStart(2, '0');
+        const dia = String(dataExame.getDate()).padStart(2, '0');
+        return `${ano}-${mes}-${dia}` === textoDataHoje;
+    });
+
     return (
         <div className="tela-dashboard">
             <aside className="barra-lateral">
@@ -189,7 +210,7 @@ export default function Dashboard() {
 
                 <section className="cartoes-resumo">
                     <div className="cartao">
-                        <img src={logoPneumoIA} alt="Logo PneumoIA" className="logo-img-lateral" />
+                        <span className="cartao-icone">🫁</span>
                         <div className="cartao-texto">
                             <span className="cartao-label">Total de Exames Realizados</span>
                             <span className="cartao-numero">{totalExames}</span>
@@ -199,8 +220,8 @@ export default function Dashboard() {
                     <div className="cartao">
                         <span className="cartao-icone">🩺</span>
                         <div className="cartao-texto">
-                            <span className="cartao-label">Exames Recentes (Hoje)</span>
-                            <span className="cartao-numero">{examesRecentes.length}</span>
+                            <span className="cartao-label">Exames Realizados Hoje</span>
+                            <span className="cartao-numero">{examesDeHoje.length}</span>
                         </div>
                     </div>
                 </section>
@@ -250,8 +271,10 @@ export default function Dashboard() {
 
                                     // formatacao explicita do texto do diagnostico
                                     let textoDiagnostico = exame.resultado_ia;
-                                    if (exame.subtipo_ia) {
-                                        textoDiagnostico = exame.resultado_ia + ' - ' + exame.subtipo_ia;
+                                    const subtipoValido = exame.subtipo_ia && String(exame.subtipo_ia).toUpperCase() !== 'NORMAL';
+                                    if (subtipoValido) {
+                                        const subtipoLimpo = String(exame.subtipo_ia).replace('_PNEUMONIA', '');
+                                        textoDiagnostico = exame.resultado_ia + ' - ' + subtipoLimpo;
                                     }
 
                                     let textoBotaoExcluir = 'Excluir';

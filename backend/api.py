@@ -29,8 +29,8 @@ modelo_binario = pipeline(
 )
 
 # 2. Modelo de Subtipo (Bacteriana/Viral)
-processor_ternario = AutoImageProcessor.from_pretrained("kiselyovd/chest-xray-classifier")
-modelo_ternario_base = AutoModelForImageClassification.from_pretrained("kiselyovd/chest-xray-classifier")
+processor_ternario = AutoImageProcessor.from_pretrained("kiselyovd/chest-xray-classifier", trust_remote_code=True)
+modelo_ternario_base = AutoModelForImageClassification.from_pretrained("kiselyovd/chest-xray-classifier", trust_remote_code=True)
 modelo_ternario_base.eval()
 
 print("Modelos carregados com sucesso!")
@@ -65,10 +65,39 @@ def classificar_subtipo(imagem):
         logits = modelo_ternario_base(**inputs).logits
         probs = torch.softmax(logits, dim=-1)[0]
         
-        pred_id = int(probs.argmax())
-        label = modelo_ternario_base.config.id2label[pred_id].upper()
-        confianca = round(float(probs[pred_id]) * 100, 2)
-        return label, confianca
+        # Encontra os IDs correspondentes a pneumonia bacteriana e viral no modelo
+        id_bacteriana = None
+        id_viral = None
+        for idx, lbl in modelo_ternario_base.config.id2label.items():
+            lbl_upper = lbl.upper()
+            if "BACTERIA" in lbl_upper:
+                id_bacteriana = idx
+            elif "VIRAL" in lbl_upper:
+                id_viral = idx
+
+        # Se nao encontrar dinamicamente, usa os indices padrao do chest-xray-classifier
+        if id_bacteriana is None:
+            id_bacteriana = 0
+        if id_viral is None:
+            id_viral = 2
+
+        prob_bacteriana = float(probs[id_bacteriana])
+        prob_viral = float(probs[id_viral])
+        soma = prob_bacteriana + prob_viral
+
+        # Normaliza a confianca exclusivamente entre os subtipos de pneumonia
+        # (assim nunca retorna 'NORMAL' como subtipo de um caso positivo de pneumonia)
+        if soma > 0:
+            conf_bacteriana = (prob_bacteriana / soma) * 100
+            conf_viral = (prob_viral / soma) * 100
+        else:
+            conf_bacteriana = 50.0
+            conf_viral = 50.0
+
+        if prob_bacteriana >= prob_viral:
+            return "BACTERIAL_PNEUMONIA", round(conf_bacteriana, 2)
+        else:
+            return "VIRAL_PNEUMONIA", round(conf_viral, 2)
 
 @app.post("/analisar")
 async def analisar(arquivo: UploadFile = File(...)):
@@ -84,7 +113,7 @@ async def analisar(arquivo: UploadFile = File(...)):
         # Se for um macaco, ele lança um Erro 400 avisando o Frontend e interrompe a análise
         raise HTTPException(
             status_code=400, 
-            detail=f"Imagem inválida."
+            detail="A imagem enviada não foi reconhecida como uma radiografia de tórax. Por favor, envie um Raio-X válido."
         )
 
     # PASSO 2: Se passou no filtro, roda o modelo Normal vs Pneumonia

@@ -4,7 +4,15 @@ const LIMITE = 264;
 
 // limpa caracteres invalidos e devolve um texto padrao caso venha vazio
 function texto(valor, alternativa = 'Não informado') {
-    const textoBruto = String(valor ?? '');
+    let textoBruto = String(valor ?? '');
+    // substitui caracteres especiais que quebram a fonte padrão do PDF (WinAnsi/Latin-1)
+    textoBruto = textoBruto
+        .replace(/₂/g, '2')
+        .replace(/[—–]/g, '-')
+        .replace(/[“”]/g, '"')
+        .replace(/[‘’]/g, "'")
+        .replace(/[•·]/g, '-');
+
     const caracteresValidos = Array.from(textoBruto).filter(function (caractere) {
         const codigo = caractere.charCodeAt(0);
         return codigo !== 127 && (codigo >= 32 || [9, 10, 13].includes(codigo));
@@ -126,7 +134,8 @@ export async function montarRelatorioPdf({
     imagem,
     emitidoEm = new Date()
 }) {
-    if (!resultado || !['NORMAL', 'PNEUMONIA'].includes(resultado.resultado)) {
+    const resultadoNormalizado = String(resultado?.resultado || '').toUpperCase();
+    if (!resultado || !['NORMAL', 'PNEUMONIA'].includes(resultadoNormalizado)) {
         throw new Error('O exame precisa ter uma análise concluída antes de gerar o PDF.');
     }
 
@@ -253,12 +262,13 @@ export async function montarRelatorioPdf({
     campo('Classificação', textoClassificacao);
     campo('Pontuação do modelo', percentual(resultado.confianca));
 
-    if (resultado.resultado === 'PNEUMONIA' && resultado.subtipo) {
+    const subtipoEhNormal = String(resultado.subtipo || '').toUpperCase() === 'NORMAL';
+    if (resultado.resultado === 'PNEUMONIA' && resultado.subtipo && !subtipoEhNormal) {
         const subtipo = String(resultado.subtipo).toUpperCase();
         let subtipoLegivel = subtipo.replaceAll('_', ' ');
-        if (subtipo === 'BACTERIAL_PNEUMONIA' || subtipo === 'BACTERIAL') {
+        if (subtipo.includes('BACTERIAL')) {
             subtipoLegivel = 'Bacteriana';
-        } else if (subtipo === 'VIRAL_PNEUMONIA' || subtipo === 'VIRAL') {
+        } else if (subtipo.includes('VIRAL')) {
             subtipoLegivel = 'Viral';
         }
         campo('Subtipo estimado', subtipoLegivel);
