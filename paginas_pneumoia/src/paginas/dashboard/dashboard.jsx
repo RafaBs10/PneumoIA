@@ -6,13 +6,17 @@ import {
     excluirExamesDoSistema,
     removerExamesExcluidosDaLista
 } from '../../lib/exames';
-import { guardarResultado } from '../../lib/rascunhos';
+import {
+    guardarResultado,
+    lerPreferenciasLocais
+} from '../../lib/rascunhos';
 import logoPneumoIA from '../../assets/PneumoIA.png';
 import './style.css';
 
 export default function Dashboard() {
     const [todosOsExames, setTodosOsExames] = useState([]);
     const [medicoNome, setMedicoNome] = useState('Carregando...');
+    const [prefixoProfissional, setPrefixoProfissional] = useState('Dr(a).');
     const [usuarioId, setUsuarioId] = useState('');
     const [excluindoId, setExcluindoId] = useState(null);
     const navegar = useNavigate();
@@ -31,13 +35,34 @@ export default function Dashboard() {
             return;
         }
 
-        // recupera o nome salvo no cadastro ou usa o e-mail como identificador
+        const preferenciasMedico = lerPreferenciasLocais(usuarioLogado.id, 'medico') || {};
+
+        // recupera o nome salvo no perfil ou no cadastro
         let nomeExibicao = usuarioLogado.email;
-        if (usuarioLogado.user_metadata && usuarioLogado.user_metadata.nome) {
+        if (preferenciasMedico.medicoNome) {
+            nomeExibicao = preferenciasMedico.medicoNome;
+        } else if (usuarioLogado.user_metadata && usuarioLogado.user_metadata.nome) {
             nomeExibicao = usuarioLogado.user_metadata.nome;
         }
 
+        let cargoSalvo = '';
+        if (preferenciasMedico.cargo) {
+            cargoSalvo = preferenciasMedico.cargo;
+        } else if (usuarioLogado.user_metadata && usuarioLogado.user_metadata.cargo) {
+            cargoSalvo = usuarioLogado.user_metadata.cargo;
+        }
+
+        let prefixoCalculado = 'Dr(a).';
+        if (cargoSalvo === 'Enfermeiro(a)') {
+            prefixoCalculado = 'Enf(a).';
+        } else if (cargoSalvo === 'Técnico(a) em Enfermagem / Radiologia') {
+            prefixoCalculado = 'Téc.';
+        } else if (cargoSalvo === 'Estudante / Residente') {
+            prefixoCalculado = 'Acad.';
+        }
+
         setMedicoNome(nomeExibicao);
+        setPrefixoProfissional(prefixoCalculado);
         setUsuarioId(usuarioLogado.id);
 
         // busca no banco os exames vinculados a este medico
@@ -153,14 +178,14 @@ export default function Dashboard() {
                         Dashboard
                     </h1>
                     <div className="area-usuario-header">
-                        <span className="usuario-logado">Dr(a). {medicoNome}</span>
+                        <span className="usuario-logado">{prefixoProfissional} {medicoNome}</span>
                         <button onClick={fazerLogout} className="btn-logout-header" title="Encerrar sessão">
                             Sair
                         </button>
                     </div>
                 </header>
 
-                <p className="texto-boasvindas">Boas Vindas, Dr(a). {medicoNome}!</p>
+                <p className="texto-boasvindas">Boas Vindas, {prefixoProfissional} {medicoNome}!</p>
 
                 <section className="cartoes-resumo">
                     <div className="cartao">

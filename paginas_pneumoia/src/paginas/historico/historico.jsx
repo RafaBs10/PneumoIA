@@ -46,6 +46,7 @@ export default function Historico() {
     const [listaDeExames, setListaDeExames] = useState([]);
     const [carregando, setCarregando] = useState(true);
     const [medicoNome, setMedicoNome] = useState('Carregando...');
+    const [prefixoProfissional, setPrefixoProfissional] = useState('Dr(a).');
     const [usuarioId, setUsuarioId] = useState('');
     const [filtroResultado, setFiltroResultado] = useState('');
     const [dataInicio, setDataInicio] = useState('');
@@ -84,12 +85,33 @@ export default function Historico() {
                     return;
                 }
 
+                const preferenciasMedico = lerPreferenciasLocais(usuarioLogado.id, 'medico') || {};
+
                 let nomeIdentificado = usuarioLogado.email;
-                if (usuarioLogado.user_metadata && usuarioLogado.user_metadata.nome) {
+                if (preferenciasMedico.medicoNome) {
+                    nomeIdentificado = preferenciasMedico.medicoNome;
+                } else if (usuarioLogado.user_metadata && usuarioLogado.user_metadata.nome) {
                     nomeIdentificado = usuarioLogado.user_metadata.nome;
                 }
 
+                let cargoSalvo = '';
+                if (preferenciasMedico.cargo) {
+                    cargoSalvo = preferenciasMedico.cargo;
+                } else if (usuarioLogado.user_metadata && usuarioLogado.user_metadata.cargo) {
+                    cargoSalvo = usuarioLogado.user_metadata.cargo;
+                }
+
+                let prefixoCalculado = 'Dr(a).';
+                if (cargoSalvo === 'Enfermeiro(a)') {
+                    prefixoCalculado = 'Enf(a).';
+                } else if (cargoSalvo === 'Técnico(a) em Enfermagem / Radiologia') {
+                    prefixoCalculado = 'Téc.';
+                } else if (cargoSalvo === 'Estudante / Residente') {
+                    prefixoCalculado = 'Acad.';
+                }
+
                 setMedicoNome(nomeIdentificado);
+                setPrefixoProfissional(prefixoCalculado);
                 setUsuarioId(usuarioLogado.id);
 
                 // recupera os filtros e agrupamento que o usuario escolheu na ultima visita
@@ -274,6 +296,13 @@ export default function Historico() {
             instituicaoFinal = medicoPreferencias.instituicao;
         }
 
+        let observacoesFinal = '';
+        if (dadosLocaisRelatorio.observacoes) {
+            observacoesFinal = dadosLocaisRelatorio.observacoes;
+        } else if (medicoPreferencias.observacaoPadrao) {
+            observacoesFinal = medicoPreferencias.observacaoPadrao;
+        }
+
         return {
             nomePaciente: dadosDoExame.nomePaciente,
             idExame: dadosDoExame.idPaciente,
@@ -281,9 +310,11 @@ export default function Historico() {
             resultado: dadosDoExame.resultado,
             imagemUrl: dadosDoExame.previewUrl,
             medicoNome: nomeMedicoFinal,
+            cargo: medicoPreferencias.cargo || '',
             crm: crmFinal,
             instituicao: instituicaoFinal,
-            observacoes: dadosLocaisRelatorio.observacoes || ''
+            setor: medicoPreferencias.setor || '',
+            observacoes: observacoesFinal
         };
     }
 
@@ -640,7 +671,7 @@ export default function Historico() {
                         Histórico de Exames
                     </h1>
                     <div className="area-usuario-header">
-                        <span className="usuario-logado">Dr(a). {medicoNome}</span>
+                        <span className="usuario-logado">{prefixoProfissional} {medicoNome}</span>
                         <button onClick={fazerLogout} className="btn-logout-header" title="Encerrar sessão">
                             Sair
                         </button>

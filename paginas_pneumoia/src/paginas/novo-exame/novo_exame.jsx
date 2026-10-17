@@ -1,7 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
-import { guardarResultado, lerNovoExame, salvarNovoExame, limparRascunhoNovo } from '../../lib/rascunhos';
+import {
+    guardarResultado,
+    lerNovoExame,
+    salvarNovoExame,
+    limparRascunhoNovo,
+    lerPreferenciasLocais
+} from '../../lib/rascunhos';
 import logoPneumoIA from '../../assets/PneumoIA.png';
 import '../dashboard/style.css';
 import './style.css';
@@ -17,6 +23,7 @@ export default function NovoExame() {
     const [carregando, setCarregando] = useState(false);
     const [erro, setErro] = useState(null);
     const [medicoNome, setMedicoNome] = useState('Carregando...');
+    const [prefixoProfissional, setPrefixoProfissional] = useState('Dr(a).');
     const [usuarioId, setUsuarioId] = useState('');
     const [restaurando, setRestaurando] = useState(true);
     const [mensagemRascunho, setMensagemRascunho] = useState('');
@@ -49,11 +56,32 @@ export default function NovoExame() {
 
                 setUsuarioId(usuarioLogado.id);
 
+                const preferenciasMedico = lerPreferenciasLocais(usuarioLogado.id, 'medico') || {};
+
                 let nomeIdentificado = usuarioLogado.email;
-                if (usuarioLogado.user_metadata && usuarioLogado.user_metadata.nome) {
+                if (preferenciasMedico.medicoNome) {
+                    nomeIdentificado = preferenciasMedico.medicoNome;
+                } else if (usuarioLogado.user_metadata && usuarioLogado.user_metadata.nome) {
                     nomeIdentificado = usuarioLogado.user_metadata.nome;
                 }
                 setMedicoNome(nomeIdentificado);
+
+                let cargoSalvo = '';
+                if (preferenciasMedico.cargo) {
+                    cargoSalvo = preferenciasMedico.cargo;
+                } else if (usuarioLogado.user_metadata && usuarioLogado.user_metadata.cargo) {
+                    cargoSalvo = usuarioLogado.user_metadata.cargo;
+                }
+
+                let prefixoCalculado = 'Dr(a).';
+                if (cargoSalvo === 'Enfermeiro(a)') {
+                    prefixoCalculado = 'Enf(a).';
+                } else if (cargoSalvo === 'Técnico(a) em Enfermagem / Radiologia') {
+                    prefixoCalculado = 'Téc.';
+                } else if (cargoSalvo === 'Estudante / Residente') {
+                    prefixoCalculado = 'Acad.';
+                }
+                setPrefixoProfissional(prefixoCalculado);
 
                 const rascunhoSalvo = await lerNovoExame(usuarioLogado.id);
                 if (!componenteAtivoRef.current || !rascunhoSalvo) return;
@@ -459,7 +487,7 @@ export default function NovoExame() {
                         Novo Exame
                     </h1>
                     <div className="area-usuario-header">
-                        <span className="usuario-logado">Dr(a). {medicoNome}</span>
+                        <span className="usuario-logado">{prefixoProfissional} {medicoNome}</span>
                         <button onClick={fazerLogout} className="btn-logout-header" title="Encerrar sessão">
                             Sair
                         </button>

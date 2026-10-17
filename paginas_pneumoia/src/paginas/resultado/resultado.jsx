@@ -27,6 +27,9 @@ export default function Resultado() {
     const camposRelatorioRef = useRef({});
     const navegar = useNavigate();
     const [medicoNome, setMedicoNome] = useState('Carregando...');
+    const [prefixoProfissional, setPrefixoProfissional] = useState('Dr(a).');
+    const [cargoRelatorio, setCargoRelatorio] = useState('');
+    const [setorRelatorio, setSetorRelatorio] = useState('');
     const [medicoRelatorio, setMedicoRelatorio] = useState('');
     const [crmRelatorio, setCrmRelatorio] = useState('');
     const [instituicaoRelatorio, setInstituicaoRelatorio] = useState('');
@@ -54,11 +57,34 @@ export default function Resultado() {
 
                 setUsuarioId(usuarioLogado.id);
 
+                const preferenciasMedico = lerPreferenciasLocais(usuarioLogado.id, 'medico') || {};
+
                 let nomeIdentificado = usuarioLogado.email;
-                if (usuarioLogado.user_metadata && usuarioLogado.user_metadata.nome) {
+                if (preferenciasMedico.medicoNome) {
+                    nomeIdentificado = preferenciasMedico.medicoNome;
+                } else if (usuarioLogado.user_metadata && usuarioLogado.user_metadata.nome) {
                     nomeIdentificado = usuarioLogado.user_metadata.nome;
                 }
                 setMedicoNome(nomeIdentificado);
+
+                let cargoSalvo = '';
+                if (preferenciasMedico.cargo) {
+                    cargoSalvo = preferenciasMedico.cargo;
+                } else if (usuarioLogado.user_metadata && usuarioLogado.user_metadata.cargo) {
+                    cargoSalvo = usuarioLogado.user_metadata.cargo;
+                }
+
+                let prefixoCalculado = 'Dr(a).';
+                if (cargoSalvo === 'Enfermeiro(a)') {
+                    prefixoCalculado = 'Enf(a).';
+                } else if (cargoSalvo === 'Técnico(a) em Enfermagem / Radiologia') {
+                    prefixoCalculado = 'Téc.';
+                } else if (cargoSalvo === 'Estudante / Residente') {
+                    prefixoCalculado = 'Acad.';
+                }
+                setPrefixoProfissional(prefixoCalculado);
+                setCargoRelatorio(cargoSalvo);
+                setSetorRelatorio(preferenciasMedico.setor || '');
 
                 let dadosRecuperados;
 
@@ -90,7 +116,6 @@ export default function Resultado() {
                 // Carrega dados salvos anteriormente para o laudo
                 const chaveBuscaRelatorio = dadosRecuperados.chaveRelatorio || dadosRecuperados.previewUrl || dadosRecuperados.chaveExame;
                 const dadosSalvos = lerRelatorioLocal(usuarioLogado.id, chaveBuscaRelatorio);
-                const preferenciasMedico = lerPreferenciasLocais(usuarioLogado.id, 'medico') || {};
 
                 let nomeInicialMedico = '';
                 if (dadosSalvos && dadosSalvos.medicoNome) {
@@ -252,7 +277,7 @@ export default function Resultado() {
 
     const { resultado, previewUrl, idPaciente, nomePaciente, dataExame } = dadosDoExame;
 
-    // Gera e faz download do laudo médico em PDF
+    // Gera e faz download do laudo em PDF
     async function gerarRelatorioPdf() {
         if (gerandoPdf) {
             return;
@@ -262,7 +287,7 @@ export default function Resultado() {
         setStatusPdf('');
 
         if (!medicoRelatorio.trim()) {
-            setErroPdf('Informe o nome do médico nos dados do relatório.');
+            setErroPdf('Informe o nome do profissional responsável nos dados do relatório.');
             return;
         }
 
@@ -277,8 +302,10 @@ export default function Resultado() {
                 resultado: resultado,
                 imagemUrl: previewUrl,
                 medicoNome: medicoRelatorio,
+                cargo: cargoRelatorio,
                 crm: crmRelatorio,
                 instituicao: instituicaoRelatorio,
+                setor: setorRelatorio,
                 observacoes: observacoesRelatorio,
             });
             setStatusPdf('PDF gerado. Confira o arquivo nos downloads do navegador.');
@@ -395,7 +422,7 @@ export default function Resultado() {
                         Laudo & Resultado do Exame
                     </h1>
                     <div className="area-usuario-header">
-                        <span className="usuario-logado">Dr(a). {medicoNome}</span>
+                        <span className="usuario-logado">{prefixoProfissional} {medicoNome}</span>
                         <button onClick={fazerLogout} className="btn-logout-header" title="Encerrar sessão">
                             Sair
                         </button>
@@ -475,7 +502,7 @@ export default function Resultado() {
 
                         <section className="dados-relatorio" aria-labelledby="titulo-dados-relatorio">
                             <h2 id="titulo-dados-relatorio">Dados do relatório</h2>
-                            <label htmlFor="relatorio-medico">Nome do médico</label>
+                            <label htmlFor="relatorio-medico">Profissional responsável</label>
                             <input
                                 id="relatorio-medico"
                                 value={medicoRelatorio}
@@ -486,17 +513,17 @@ export default function Resultado() {
                                 required
                             />
 
-                            <label htmlFor="relatorio-crm">CRM / UF (opcional)</label>
+                            <label htmlFor="relatorio-crm">Registro (CRM / COREN / Matrícula)</label>
                             <input
                                 id="relatorio-crm"
                                 value={crmRelatorio}
                                 maxLength={40}
                                 onChange={function (evento) { atualizarCampoDoRelatorio('crm', evento.target.value); }}
                                 disabled={gerandoPdf}
-                                placeholder="Ex.: 123456 / MG"
+                                placeholder="Ex.: CRM 123456 / MG ou COREN 654321"
                             />
 
-                            <label htmlFor="relatorio-instituicao">Instituição (opcional)</label>
+                            <label htmlFor="relatorio-instituicao">Unidade de Saúde / Instituição (opcional)</label>
                             <input
                                 id="relatorio-instituicao"
                                 value={instituicaoRelatorio}
@@ -505,7 +532,7 @@ export default function Resultado() {
                                 disabled={gerandoPdf}
                             />
 
-                            <label htmlFor="relatorio-observacoes">Observações médicas (opcional)</label>
+                            <label htmlFor="relatorio-observacoes">Observações clínicas (opcional)</label>
                             <textarea
                                 id="relatorio-observacoes"
                                 value={observacoesRelatorio}
