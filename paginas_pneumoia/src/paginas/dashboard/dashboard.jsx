@@ -11,10 +11,19 @@ import {
     lerPreferenciasLocais
 } from '../../lib/rascunhos';
 import logoPneumoIA from '../../assets/PneumoIA.png';
+import {
+    carregarAgendamentos,
+    desmarcarAgendamento
+} from '../../lib/agendamentos';
 import './style.css';
 
 export default function Dashboard() {
     const [todosOsExames, setTodosOsExames] = useState([]);
+    const [pacientesAgendados, setPacientesAgendados] = useState([]);
+    const [modalDesmarcarAberto, setModalDesmarcarAberto] = useState(false);
+    const [pacienteParaDesmarcar, setPacienteParaDesmarcar] = useState(null);
+    const [motivoDesmarcar, setMotivoDesmarcar] = useState('');
+    const [erroModalMotivo, setErroModalMotivo] = useState('');
     const [medicoNome, setMedicoNome] = useState('Carregando...');
     const [prefixoProfissional, setPrefixoProfissional] = useState('Dr(a).');
     const [usuarioId, setUsuarioId] = useState('');
@@ -65,6 +74,10 @@ export default function Dashboard() {
         setPrefixoProfissional(prefixoCalculado);
         setUsuarioId(usuarioLogado.id);
 
+        // carrega a fila de pacientes com horario marcado hoje
+        const listaAgendados = carregarAgendamentos(usuarioLogado.id);
+        setPacientesAgendados(listaAgendados);
+
         // busca no banco os exames vinculados a este medico
         const { data: examesEncontrados } = await supabase
             .from('exames')
@@ -76,6 +89,39 @@ export default function Dashboard() {
             const examesAtivos = removerExamesExcluidosDaLista(usuarioLogado.id, examesEncontrados);
             setTodosOsExames(examesAtivos);
         }
+    }
+
+    // inicia o atendimento do paciente agendado, direcionando para a tela de novo exame com os dados preenchidos
+    function iniciarAtendimento(paciente) {
+        navegar('/novo-exame', { state: { paciente: paciente } });
+    }
+
+    // abre a janela flutuante para registrar o motivo da desmarcacao
+    function abrirModalDesmarcar(paciente) {
+        setPacienteParaDesmarcar(paciente);
+        setMotivoDesmarcar('');
+        setErroModalMotivo('');
+        setModalDesmarcarAberto(true);
+    }
+
+    // fecha a janela de desmarcacao
+    function fecharModalDesmarcar() {
+        setModalDesmarcarAberto(false);
+        setPacienteParaDesmarcar(null);
+        setMotivoDesmarcar('');
+        setErroModalMotivo('');
+    }
+
+    // confirma a desmarcacao e atualiza a fila de pacientes
+    function confirmarDesmarcacao() {
+        if (!motivoDesmarcar.trim()) {
+            setErroModalMotivo('Por favor, informe o motivo do cancelamento.');
+            return;
+        }
+
+        const listaAtualizada = desmarcarAgendamento(usuarioId, pacienteParaDesmarcar.id, motivoDesmarcar.trim());
+        setPacientesAgendados(listaAtualizada);
+        fecharModalDesmarcar();
     }
 
     // encerra a sessao do usuario atual
@@ -208,6 +254,89 @@ export default function Dashboard() {
 
                 <p className="texto-boasvindas">Boas Vindas, {prefixoProfissional} {medicoNome}!</p>
 
+                {/* Setor de Pacientes a Serem Atendidos com Horário Marcado */}
+                <section className="secao-agendamentos">
+                    <div className="cabecalho-secao-dashboard">
+                        <div>
+                            <h2 className="titulo-secao">Pacientes a serem atendidos</h2>
+                            <span className="subtitulo-secao">Horários agendados para hoje</span>
+                        </div>
+                        <span className="badge-total-agendados">
+                            {pacientesAgendados.length} {pacientesAgendados.length === 1 ? 'paciente na fila' : 'pacientes na fila'}
+                        </span>
+                    </div>
+
+                    <div className="carrossel-agendamentos">
+                        {pacientesAgendados.length === 0 && (
+                            <div className="cartao-vazio-agendamento">
+                                <span style={{ fontSize: '22px' }}>✅</span>
+                                <p style={{ margin: 0, fontWeight: 500 }}>
+                                    Todos os pacientes agendados para hoje já foram atendidos ou não há horários pendentes!
+                                </p>
+                            </div>
+                        )}
+
+                        {pacientesAgendados.map(function (paciente) {
+                            return (
+                                <div key={paciente.id} className="cartao-paciente-agendado">
+                                    <div className="topo-cartao-paciente">
+                                        <img
+                                            src={paciente.foto}
+                                            alt={paciente.nome}
+                                            className="foto-paciente-agendado"
+                                            onError={function (evento) {
+                                                evento.target.style.display = 'none';
+                                            }}
+                                        />
+                                        <div className="dados-principais-paciente">
+                                            <h3 className="nome-paciente-agendado" title={paciente.nome}>
+                                                {paciente.nome}
+                                            </h3>
+                                            <span className="prontuario-paciente">Prontuário: {paciente.prontuario}</span>
+                                        </div>
+                                    </div>
+
+                                    <div className="info-horario-paciente">
+                                        <div className="item-horario">
+                                            <span className="rotulo-horario">Horário Marcado</span>
+                                            <strong className="valor-horario">📅 {paciente.data} às {paciente.horario}</strong>
+                                        </div>
+                                        <div className="item-horario">
+                                            <span className="rotulo-horario">Idade / Contato</span>
+                                            <span className="valor-horario">{paciente.idade} • {paciente.telefone}</span>
+                                        </div>
+                                    </div>
+
+                                    {paciente.sintomas && (
+                                        <div className="sintomas-previos-paciente" title={paciente.sintomas}>
+                                            <strong>Queixa:</strong> {paciente.sintomas}
+                                        </div>
+                                    )}
+
+                                    <div className="acoes-cartao-paciente">
+                                        <button
+                                            type="button"
+                                            className="btn-atender-paciente"
+                                            onClick={function () { iniciarAtendimento(paciente); }}
+                                            title="Iniciar atendimento e enviar raio-X deste paciente"
+                                        >
+                                            Atender
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="btn-desmarcar-paciente"
+                                            onClick={function () { abrirModalDesmarcar(paciente); }}
+                                            title="Desmarcar horário deste paciente"
+                                        >
+                                            Desmarcar
+                                        </button>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </section>
+
                 <section className="cartoes-resumo">
                     <div className="cartao">
                         <span className="cartao-icone">🫁</span>
@@ -327,6 +456,71 @@ export default function Dashboard() {
                         </table>
                     </div>
                 </section>
+
+                {/* Janela Modal Flutuante para Desmarcar Atendimento */}
+                {modalDesmarcarAberto && pacienteParaDesmarcar && (
+                    <div className="fundo-modal-desmarcar" onClick={fecharModalDesmarcar}>
+                        <div className="caixa-modal-desmarcar" onClick={function (evento) { evento.stopPropagation(); }}>
+                            <div className="cabecalho-modal-desmarcar">
+                                <h3 className="titulo-modal-desmarcar">Desmarcar Atendimento</h3>
+                                <button
+                                    type="button"
+                                    className="btn-fechar-modal"
+                                    onClick={fecharModalDesmarcar}
+                                    title="Fechar janela"
+                                >
+                                    ✕
+                                </button>
+                            </div>
+
+                            <div className="corpo-modal-desmarcar">
+                                <p className="texto-aviso-desmarcar">
+                                    Você está desmarcando a consulta de <strong>{pacienteParaDesmarcar.nome}</strong> agendada para <strong>{pacienteParaDesmarcar.data} às {pacienteParaDesmarcar.horario}</strong>.
+                                </p>
+
+                                <label className="rotulo-campo-motivo" htmlFor="campo-motivo-desmarcacao">
+                                    Motivo do cancelamento / desmarcação <span style={{ color: '#dc2626' }}>*</span>
+                                </label>
+                                <textarea
+                                    id="campo-motivo-desmarcacao"
+                                    className="textarea-motivo-desmarcar"
+                                    rows="4"
+                                    placeholder="Ex: Paciente solicitou reagendamento, imprevisto de transporte, já atendido em outro setor..."
+                                    value={motivoDesmarcar}
+                                    onChange={function (evento) {
+                                        setMotivoDesmarcar(evento.target.value);
+                                        if (erroModalMotivo) {
+                                            setErroModalMotivo('');
+                                        }
+                                    }}
+                                />
+
+                                {erroModalMotivo && (
+                                    <p className="erro-modal-desmarcar" role="alert">
+                                        {erroModalMotivo}
+                                    </p>
+                                )}
+                            </div>
+
+                            <div className="rodape-modal-desmarcar">
+                                <button
+                                    type="button"
+                                    className="btn-voltar-modal"
+                                    onClick={fecharModalDesmarcar}
+                                >
+                                    Voltar
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn-confirmar-desmarcar"
+                                    onClick={confirmarDesmarcacao}
+                                >
+                                    Enviar e Desmarcar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
             </main>
         </div>
     );

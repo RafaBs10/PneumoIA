@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import {
     guardarResultado,
@@ -8,6 +8,7 @@ import {
     limparRascunhoNovo,
     lerPreferenciasLocais
 } from '../../lib/rascunhos';
+import { removerPacienteAtendido } from '../../lib/agendamentos';
 import logoPneumoIA from '../../assets/PneumoIA.png';
 import '../dashboard/style.css';
 import './style.css';
@@ -16,8 +17,12 @@ import './style.css';
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/analisar';
 
 export default function NovoExame() {
-    const [idPaciente, setIdPaciente] = useState('');
-    const [nomePaciente, setNomePaciente] = useState('');
+    const localizacao = useLocation();
+    const pacienteAtendido = localizacao.state?.paciente;
+
+    const [idPaciente, setIdPaciente] = useState(pacienteAtendido ? (pacienteAtendido.prontuario || pacienteAtendido.id || '') : '');
+    const [nomePaciente, setNomePaciente] = useState(pacienteAtendido ? (pacienteAtendido.nome || '') : '');
+    const [sintomasPaciente, setSintomasPaciente] = useState(pacienteAtendido ? (pacienteAtendido.sintomas || '') : '');
     const [imagemSelecionada, setImagemSelecionada] = useState(null);
     const [previewUrl, setPreviewUrl] = useState(null);
     const [carregando, setCarregando] = useState(false);
@@ -30,7 +35,10 @@ export default function NovoExame() {
     const [etapa, setEtapa] = useState('');
 
     const pendenteRef = useRef({});
-    const dadosFormularioRef = useRef({ nomePaciente: '', idPaciente: '' });
+    const dadosFormularioRef = useRef({
+        nomePaciente: pacienteAtendido ? (pacienteAtendido.nome || '') : '',
+        idPaciente: pacienteAtendido ? (pacienteAtendido.prontuario || pacienteAtendido.id || '') : ''
+    });
     const ocupadoRef = useRef(false);
     const componenteAtivoRef = useRef(true);
     const requisicaoRef = useRef(null);
@@ -82,6 +90,24 @@ export default function NovoExame() {
                     prefixoCalculado = 'Acad.';
                 }
                 setPrefixoProfissional(prefixoCalculado);
+
+                // se o medico clicou em "Atender" na fila de agendamentos, carrega os dados dele diretamente
+                if (pacienteAtendido) {
+                    const nomePreenchido = pacienteAtendido.nome || '';
+                    const idPreenchido = pacienteAtendido.prontuario || pacienteAtendido.id || '';
+                    const sintomasPreenchidos = pacienteAtendido.sintomas || '';
+
+                    dadosFormularioRef.current = {
+                        nomePaciente: nomePreenchido,
+                        idPaciente: idPreenchido
+                    };
+                    setNomePaciente(nomePreenchido);
+                    setIdPaciente(idPreenchido);
+                    setSintomasPaciente(sintomasPreenchidos);
+                    setMensagemRascunho('Paciente carregado da fila de agendamentos com horário marcado.');
+                    setRestaurando(false);
+                    return;
+                }
 
                 const rascunhoSalvo = await lerNovoExame(usuarioLogado.id);
                 if (!componenteAtivoRef.current || !rascunhoSalvo) return;
@@ -382,12 +408,18 @@ export default function NovoExame() {
                 throw new Error('Não foi possível salvar o exame no banco. Tente novamente.');
             }
 
+            // se era um paciente agendado, remove da fila de espera
+            if (pacienteAtendido && pacienteAtendido.id) {
+                removerPacienteAtendido(usuarioId, pacienteAtendido.id);
+            }
+
             const dadosExameConcluido = {
                 chaveExame: pendenteRef.current.operacaoId,
                 resultado: resultadoDaIA,
                 previewUrl: pendenteRef.current.imagemUrl,
                 idPaciente: idPaciente,
                 nomePaciente: nomePaciente,
+                sintomas: sintomasPaciente,
                 dataExame: new Date().toLocaleString('pt-BR'),
             };
 
@@ -497,6 +529,17 @@ export default function NovoExame() {
                 <section className="cartao-formulario">
                     <div className="coluna-paciente">
                         <h2 className="titulo-coluna">Dados paciente</h2>
+
+                        {pacienteAtendido && (
+                            <div className="banner-paciente-agendado">
+                                <span className="icone-banner">👤</span>
+                                <div className="texto-banner">
+                                    <strong>Atendimento: {pacienteAtendido.nome}</strong>
+                                    <span>Agendado para hoje às {pacienteAtendido.horario} • {pacienteAtendido.idade}</span>
+                                </div>
+                            </div>
+                        )}
+
                         <label className="rotulo-campo">Nome do paciente</label>
                         <input
                             type="text"
@@ -508,7 +551,7 @@ export default function NovoExame() {
                             style={{ marginBottom: '12px' }}
                         />
 
-                        <label className="rotulo-campo">ID do exame</label>
+                        <label className="rotulo-campo">ID do exame / Prontuário</label>
                         <input
                             type="text"
                             className="campo-id-paciente"
@@ -516,6 +559,18 @@ export default function NovoExame() {
                             value={idPaciente}
                             onChange={function (evento) { atualizarDadosDoPaciente('idPaciente', evento.target.value); }}
                             disabled={carregando || restaurando}
+                            style={{ marginBottom: '12px' }}
+                        />
+
+                        <label className="rotulo-campo">Sintomas clínicos / Queixa</label>
+                        <textarea
+                            className="campo-sintomas-paciente"
+                            placeholder="Descreva os sintomas relatados pelo paciente (ex: tosse seca, febre, falta de ar...)"
+                            rows="3"
+                            value={sintomasPaciente}
+                            onChange={function (evento) { setSintomasPaciente(evento.target.value); }}
+                            disabled={carregando || restaurando}
+                            style={{ marginBottom: '12px' }}
                         />
 
                         {erro && (

@@ -258,4 +258,385 @@
 .resultado-critico {
     background: #fdeaea;
     color: #dc2626;
-}   
+}
+
+/* ==========================================================================
+   SEÇÃO DE PACIENTES AGENDADOS (FILA DE ATENDIMENTO)
+   ========================================================================== */
+.secao-agendamentos {
+    margin: 20px 0 28px 0;
+}
+
+.subtitulo-secao {
+    display: block;
+    font-size: 13px;
+    color: #6b7280;
+    margin-top: 2px;
+}
+
+.badge-total-agendados {
+    background: #e0edff;
+    color: #1d4ed8;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 20px;
+    border: 1px solid #bfdbfe;
+}
+
+.carrossel-agendamentos {
+    display: flex;
+    gap: 18px;
+    overflow-x: auto;
+    padding: 10px 4px 18px 4px;
+    scroll-behavior: smooth;
+}
+
+.carrossel-agendamentos::-webkit-scrollbar {
+    height: 7px;
+}
+
+.carrossel-agendamentos::-webkit-scrollbar-track {
+    background: #eef2f6;
+    border-radius: 10px;
+}
+
+.carrossel-agendamentos::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 10px;
+}
+
+.carrossel-agendamentos::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+}
+
+.cartao-vazio-agendamento {
+    background: #fff;
+    border: 2px dashed #cbd5e1;
+    border-radius: 12px;
+    padding: 28px 32px;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: #64748b;
+    font-size: 14px;
+}
+
+.cartao-paciente-agendado {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 18px;
+    min-width: 290px;
+    max-width: 320px;
+    flex: 0 0 300px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.cartao-paciente-agendado:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 20px rgba(47, 111, 224, 0.12);
+    border-color: #93c5fd;
+}
+
+.topo-cartao-paciente {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 14px;
+}
+
+.foto-paciente-agendado {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid #3b82f6;
+    background: #e2e8f0;
+    flex-shrink: 0;
+}
+
+.dados-principais-paciente {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.nome-paciente-agendado {
+    font-size: 15px;
+    font-weight: 700;
+    color: #1e293b;
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.prontuario-paciente {
+    font-size: 12px;
+    color: #64748b;
+    font-weight: 500;
+    margin-top: 2px;
+}
+
+.info-horario-paciente {
+    background: #f8fafc;
+    border: 1px solid #edf2f7;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.item-horario {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+}
+
+.rotulo-horario {
+    color: #64748b;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    font-weight: 600;
+}
+
+.valor-horario {
+    color: #0f172a;
+    font-weight: 600;
+}
+
+.sintomas-previos-paciente {
+    font-size: 12px;
+    color: #334155;
+    background: #eff6ff;
+    border-left: 3px solid #3b82f6;
+    padding: 7px 10px;
+    border-radius: 4px;
+    margin-bottom: 16px;
+    line-height: 1.4;
+    max-height: 48px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.acoes-cartao-paciente {
+    display: flex;
+    gap: 10px;
+    margin-top: auto;
+}
+
+.btn-atender-paciente {
+    flex: 1;
+    background: #2f6fe0;
+    color: #fff;
+    border: none;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.2s ease, transform 0.1s ease;
+    text-align: center;
+}
+
+.btn-atender-paciente:hover {
+    background: #1d4ed8;
+}
+
+.btn-atender-paciente:active {
+    transform: scale(0.98);
+}
+
+.btn-desmarcar-paciente {
+    flex: 1;
+    background: #fff;
+    color: #dc2626;
+    border: 1px solid #fca5a5;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-align: center;
+}
+
+.btn-desmarcar-paciente:hover {
+    background: #fee2e2;
+    border-color: #f87171;
+    color: #b91c1c;
+}
+
+/* ==========================================================================
+   MODAL DE DESMARCAÇÃO DE CONSULTA
+   ========================================================================== */
+.fundo-modal-desmarcar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(15, 23, 42, 0.65);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    padding: 16px;
+    backdrop-filter: blur(3px);
+}
+
+.caixa-modal-desmarcar {
+    background: #ffffff;
+    border-radius: 14px;
+    width: 100%;
+    max-width: 480px;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+    overflow: hidden;
+    animation: surgimentoModal 0.2s ease-out;
+}
+
+@keyframes surgimentoModal {
+    from {
+        opacity: 0;
+        transform: scale(0.95) translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+.cabecalho-modal-desmarcar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 18px 22px;
+    border-bottom: 1px solid #e2e8f0;
+    background: #f8fafc;
+}
+
+.titulo-modal-desmarcar {
+    font-size: 17px;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0;
+}
+
+.btn-fechar-modal {
+    background: transparent;
+    border: none;
+    font-size: 18px;
+    color: #64748b;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 6px;
+    transition: background 0.2s, color 0.2s;
+}
+
+.btn-fechar-modal:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+.corpo-modal-desmarcar {
+    padding: 22px;
+}
+
+.texto-aviso-desmarcar {
+    font-size: 14px;
+    color: #334155;
+    line-height: 1.5;
+    margin-bottom: 16px;
+    background: #fef2f2;
+    border-left: 4px solid #ef4444;
+    padding: 10px 12px;
+    border-radius: 4px;
+}
+
+.rotulo-campo-motivo {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: #1e293b;
+    margin-bottom: 8px;
+}
+
+.textarea-motivo-desmarcar {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 13px;
+    color: #1e293b;
+    font-family: inherit;
+    resize: vertical;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    box-sizing: border-box;
+}
+
+.textarea-motivo-desmarcar:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+
+.erro-modal-desmarcar {
+    font-size: 12px;
+    color: #dc2626;
+    margin-top: 6px;
+    font-weight: 500;
+}
+
+.rodape-modal-desmarcar {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 16px 22px;
+    border-top: 1px solid #e2e8f0;
+    background: #f8fafc;
+}
+
+.btn-voltar-modal {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    color: #475569;
+    padding: 9px 18px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-voltar-modal:hover {
+    background: #f1f5f9;
+    color: #1e293b;
+}
+
+.btn-confirmar-desmarcar {
+    background: #dc2626;
+    border: none;
+    color: #ffffff;
+    padding: 9px 18px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.btn-confirmar-desmarcar:hover {
+    background: #b91c1c;
+}
+
