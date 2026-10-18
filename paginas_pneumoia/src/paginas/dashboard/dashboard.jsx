@@ -301,10 +301,6 @@ export default function Dashboard() {
                                             <span className="rotulo-horario">Horário Marcado</span>
                                             <strong className="valor-horario">📅 {paciente.data} às {paciente.horario}</strong>
                                         </div>
-                                        <div className="item-horario">
-                                            <span className="rotulo-horario">Idade / Contato</span>
-                                            <span className="valor-horario">{paciente.idade} • {paciente.telefone}</span>
-                                        </div>
                                     </div>
 
                                     {paciente.sintomas && (
@@ -485,7 +481,7 @@ export default function Dashboard() {
                                     id="campo-motivo-desmarcacao"
                                     className="textarea-motivo-desmarcar"
                                     rows="4"
-                                    placeholder="Ex: Paciente solicitou reagendamento, imprevisto de transporte, já atendido em outro setor..."
+                                    placeholder="Informe o motivo do cancelamento / desmarcação"
                                     value={motivoDesmarcar}
                                     onChange={function (evento) {
                                         setMotivoDesmarcar(evento.target.value);

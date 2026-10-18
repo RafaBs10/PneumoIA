@@ -694,6 +694,27 @@ export default function Historico() {
                     </Link>
                 </section>
 
+                <section className="resumo-historico">
+                    <div className="cartao-resumo-historico">
+                        <span className="rotulo-resumo-historico">Total de Exames</span>
+                        <span className="numero-resumo-historico">{totalExamesGeral}</span>
+                    </div>
+
+                    <div className="cartao-resumo-historico">
+                        <span className="rotulo-resumo-historico">Resultados Normais</span>
+                        <span className="numero-resumo-historico" style={{ color: '#16a34a' }}>
+                            {quantidadeNormais}
+                        </span>
+                    </div>
+
+                    <div className="cartao-resumo-historico">
+                        <span className="rotulo-resumo-historico">Casos com Pneumonia</span>
+                        <span className="numero-resumo-historico" style={{ color: '#dc2626' }}>
+                            {quantidadePneumonia}
+                        </span>
+                    </div>
+                </section>
+
                 <section className="filtros-historico" aria-label="Filtros do histórico">
                     <div className="filtro-historico">
                         <label htmlFor="historico-resultado">Resultado</label>
@@ -1106,27 +1127,6 @@ export default function Historico() {
                         )}
                     </nav>
                 )}
-
-                <section className="resumo-historico">
-                    <div className="cartao-resumo-historico">
-                        <span className="rotulo-resumo-historico">Total de Exames</span>
-                        <span className="numero-resumo-historico">{totalExamesGeral}</span>
-                    </div>
-
-                    <div className="cartao-resumo-historico">
-                        <span className="rotulo-resumo-historico">Resultados Normais</span>
-                        <span className="numero-resumo-historico" style={{ color: '#16a34a' }}>
-                            {quantidadeNormais}
-                        </span>
-                    </div>
-
-                    <div className="cartao-resumo-historico">
-                        <span className="rotulo-resumo-historico">Casos com Pneumonia</span>
-                        <span className="numero-resumo-historico" style={{ color: '#dc2626' }}>
-                            {quantidadePneumonia}
-                        </span>
-                    </div>
-                </section>
             </main>
         </div>
     );

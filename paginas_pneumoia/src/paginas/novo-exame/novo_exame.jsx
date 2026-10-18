@@ -555,7 +555,7 @@ export default function NovoExame() {
                         <input
                             type="text"
                             className="campo-id-paciente"
-                            placeholder="Ex: RX-39282"
+                            placeholder="Digite o ID ou prontuário"
                             value={idPaciente}
                             onChange={function (evento) { atualizarDadosDoPaciente('idPaciente', evento.target.value); }}
                             disabled={carregando || restaurando}
@@ -565,7 +565,7 @@ export default function NovoExame() {
                         <label className="rotulo-campo">Sintomas clínicos / Queixa</label>
                         <textarea
                             className="campo-sintomas-paciente"
-                            placeholder="Descreva os sintomas relatados pelo paciente (ex: tosse seca, febre, falta de ar...)"
+                            placeholder="Descreva os sintomas relatados pelo paciente"
                             rows="3"
                             value={sintomasPaciente}
                             onChange={function (evento) { setSintomasPaciente(evento.target.value); }}

@@ -362,7 +362,7 @@ export default function Perfil() {
                                         value={registroProfissional}
                                         maxLength={40}
                                         onChange={function (evento) { setRegistroProfissional(evento.target.value); }}
-                                        placeholder="Ex.: CRM 123456 / MG ou COREN 654321"
+                                        placeholder="CRM ou registro profissional"
                                     />
                                 </div>
                             </div>
@@ -376,7 +376,7 @@ export default function Perfil() {
                                         value={instituicaoPadrao}
                                         maxLength={120}
                                         onChange={function (evento) { setInstituicaoPadrao(evento.target.value); }}
-                                        placeholder="Ex.: UPA Contagem / UBS Centro"
+                                        placeholder="Nome da unidade de saúde ou hospital"
                                     />
                                 </div>
 
@@ -388,7 +388,7 @@ export default function Perfil() {
                                         value={setorPadrao}
                                         maxLength={80}
                                         onChange={function (evento) { setSetorPadrao(evento.target.value); }}
-                                        placeholder="Ex.: Triagem / Pronto Atendimento"
+                                        placeholder="Setor ou cidade"
                                     />
                                 </div>
                             </div>

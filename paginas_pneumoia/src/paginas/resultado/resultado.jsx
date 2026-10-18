@@ -613,7 +613,7 @@ export default function Resultado() {
                                 maxLength={40}
                                 onChange={function (evento) { atualizarCampoDoRelatorio('crm', evento.target.value); }}
                                 disabled={gerandoPdf}
-                                placeholder="Ex.: CRM 123456 / MG ou COREN 654321"
+                                placeholder="CRM ou registro profissional"
                             />
 
                             <label htmlFor="relatorio-instituicao">Unidade de Saúde / Instituição (opcional)</label>

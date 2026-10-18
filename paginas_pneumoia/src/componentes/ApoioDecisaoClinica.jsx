@@ -224,7 +224,7 @@ export default function ApoioDecisaoClinica({ resultado, onInserirObservacoes })
             {/* lista de sinais do paciente com o mesmo visual das tabelas do sistema */}
             <div className="apoio-quadro-sinais">
                 <div className="apoio-quadro-cabecalho">
-                    <span>Sinais apresentados pelo paciente (marque o que estiver presente)</span>
+                    <span>Sinais apresentados pelo paciente</span>
                 </div>
 
                 <div className="apoio-lista-sinais">
