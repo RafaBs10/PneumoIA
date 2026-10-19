@@ -77,8 +77,8 @@ button, a { touch-action: manipulation; }
 .resultado-card-diagnostico { font-size: 20px; line-height: 1.4; }
 .dados-relatorio { min-width: 0; }
 .dados-relatorio input, .dados-relatorio textarea { min-width: 0; max-width: 100%; font-size: 16px; }
-.resultado-dados .botao-novo-exame:not(.botao-gerar-pdf) { background: #fff !important; border: 1px solid #a7b3c2; color: var(--texto-secundario); }
-.resultado-dados .botao-novo-exame:not(.botao-gerar-pdf):hover { background: #edf2f8 !important; }
+.resultado-relatorio .botao-novo-exame:not(.botao-gerar-pdf) { background: #fff !important; border: 1px solid #a7b3c2; color: var(--texto-secundario); }
+.resultado-relatorio .botao-novo-exame:not(.botao-gerar-pdf):hover { background: #edf2f8 !important; }
 .apoio-titulo, .resultado-label-imagem { border-left: 0; }
 .apoio-cabecalho-interpretacao, .apoio-metrica-cabecalho, .resultado-metrica-cabecalho { flex-wrap: wrap; gap: 8px; }
 .apoio-linha-sinal { min-height: 44px; }

@@ -141,7 +141,7 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    margin-top: auto;
+    margin-top: 0;
 }
 
 .botao-novo-exame {
@@ -212,6 +212,50 @@
 .relatorio-mensagem { font-size: 13px; line-height: 1.5; color: #374151; margin: 0; }
 .relatorio-mensagem:empty { display: none; }
 .relatorio-erro { color: #a32323; }
+
+.resultado-orientacao,
+.resultado-relatorio {
+    grid-column: 1 / -1;
+    min-width: 0;
+}
+
+.resultado-orientacao .apoio-secao { margin-top: 0; }
+
+.resultado-relatorio {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    border-top: 1px solid #e2e8f0;
+    padding-top: 24px;
+}
+
+.dados-relatorio h2 label { margin: 0; font-size: 18px; font-weight: 600; }
+.dados-relatorio h2 span { font-size: 14px; font-weight: 400; color: #4b5563; }
+.resultado-relatorio textarea { min-height: 112px; }
+
+.relatorio-profissional {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+}
+
+.relatorio-profissional > div { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.relatorio-profissional strong { font-size: 15px; font-weight: 600; }
+.relatorio-profissional p { margin: 0; font-size: 14px; line-height: 1.5; color: #4b5563; overflow-wrap: anywhere; }
+.relatorio-profissional a { font-size: 14px; color: #245cc4; text-underline-offset: 3px; }
+
+.resultado-botoes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.resultado-botoes button { min-height: 44px; }
+
+@media (max-width: 1100px) {
+    .resultado-botoes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 600px) {
+    .resultado-botoes { grid-template-columns: minmax(0, 1fr); }
+}
 
 @media (max-width: 1000px) {
     .cartao-resultado { flex-direction: column; gap: 24px; }

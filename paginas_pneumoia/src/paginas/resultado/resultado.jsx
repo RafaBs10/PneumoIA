@@ -1,15 +1,14 @@
 import BarraLateral from '../../componentes/BarraLateral';
 import { comPrazo } from '../../lib/feedback';
-import React, { useState, useEffect, useRef } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import {
     guardarResultado,
     restaurarResultado,
     lerRelatorioLocal,
     salvarRelatorioLocal,
-    lerPreferenciasLocais,
-    salvarPreferenciasLocais
+    lerPreferenciasLocais
 } from '../../lib/rascunhos';
 import { dadosResultado } from '../../lib/exames';
 import RadiografiaZoom from '../../componentes/RadiografiaZoom';
@@ -28,7 +27,6 @@ export default function Resultado() {
     const [erroRestauracao, setErroRestauracao] = useState('');
     const [usuarioId, setUsuarioId] = useState('');
     const [statusObservacoes, setStatusObservacoes] = useState('');
-    const camposRelatorioRef = useRef({});
     const navegar = useNavigate();
     const [medicoNome, setMedicoNome] = useState('Carregando...');
     const [prefixoProfissional, setPrefixoProfissional] = useState('Dr(a).');
@@ -158,28 +156,10 @@ export default function Resultado() {
                 const chaveBuscaRelatorio = dadosRecuperados.chaveRelatorio || dadosRecuperados.previewUrl || dadosRecuperados.chaveExame;
                 const dadosSalvos = lerRelatorioLocal(usuarioLogado.id, chaveBuscaRelatorio);
 
-                let nomeInicialMedico = '';
-                if (dadosSalvos && dadosSalvos.medicoNome) {
-                    nomeInicialMedico = dadosSalvos.medicoNome;
-                } else if (preferenciasMedico.medicoNome) {
-                    nomeInicialMedico = preferenciasMedico.medicoNome;
-                } else if (usuarioLogado.user_metadata && usuarioLogado.user_metadata.nome) {
-                    nomeInicialMedico = usuarioLogado.user_metadata.nome;
-                }
-
-                let crmInicial = '';
-                if (dadosSalvos && dadosSalvos.crm) {
-                    crmInicial = dadosSalvos.crm;
-                } else if (preferenciasMedico.crm) {
-                    crmInicial = preferenciasMedico.crm;
-                }
-
-                let instituicaoInicial = '';
-                if (dadosSalvos && dadosSalvos.instituicao) {
-                    instituicaoInicial = dadosSalvos.instituicao;
-                } else if (preferenciasMedico.instituicao) {
-                    instituicaoInicial = preferenciasMedico.instituicao;
-                }
+                // Os dados profissionais vêm do perfil, inclusive em exames antigos.
+                const nomeInicialMedico = preferenciasMedico.medicoNome || usuarioLogado.user_metadata?.nome || '';
+                const crmInicial = preferenciasMedico.crm || '';
+                const instituicaoInicial = preferenciasMedico.instituicao || '';
 
                 let observacoesIniciais = '';
                 if (dadosSalvos && dadosSalvos.observacoes) {
@@ -193,21 +173,13 @@ export default function Resultado() {
                     observacoesIniciais = [observacoesIniciais, `Queixa/sintomas informados: ${dadosRecuperados.sintomas.trim()}`].filter(Boolean).join('\n\n');
                 }
 
-                const camposCarregados = {
-                    medicoNome: nomeInicialMedico,
-                    crm: crmInicial,
-                    instituicao: instituicaoInicial,
-                    observacoes: observacoesIniciais
-                };
-
-                camposRelatorioRef.current = camposCarregados;
-                setMedicoRelatorio(camposCarregados.medicoNome);
-                setCrmRelatorio(camposCarregados.crm);
-                setInstituicaoRelatorio(camposCarregados.instituicao);
-                setObservacoesRelatorio(camposCarregados.observacoes);
+                setMedicoRelatorio(nomeInicialMedico);
+                setCrmRelatorio(crmInicial);
+                setInstituicaoRelatorio(instituicaoInicial);
+                setObservacoesRelatorio(observacoesIniciais);
 
                 if (dadosSalvos) {
-                    setStatusObservacoes('Dados do relatório preservados neste navegador.');
+                    setStatusObservacoes('Observações preservadas neste navegador.');
                 }
 
                 if (!chaveNaUrl && dadosRecuperados.chaveExame) {
@@ -231,39 +203,19 @@ export default function Resultado() {
         };
     }, [estadoDaRota, chaveNaUrl, navegar, tentativaRestauracao]);
 
-    // Atualiza um campo de texto do relatório e salva no armazenamento local
-    function atualizarCampoDoRelatorio(nomeDoCampo, novoValor) {
-        const camposAtualizados = { ...camposRelatorioRef.current, [nomeDoCampo]: novoValor };
-        camposRelatorioRef.current = camposAtualizados;
-
-        if (nomeDoCampo === 'medicoNome') {
-            setMedicoRelatorio(novoValor);
-        } else if (nomeDoCampo === 'crm') {
-            setCrmRelatorio(novoValor);
-        } else if (nomeDoCampo === 'instituicao') {
-            setInstituicaoRelatorio(novoValor);
-        } else if (nomeDoCampo === 'observacoes') {
-            setObservacoesRelatorio(novoValor);
-        }
+    // Preserva apenas as observações do exame, sem alterar os dados do perfil.
+    function atualizarObservacoes(novoValor) {
+        setObservacoesRelatorio(novoValor);
 
         try {
             if (dadosDoExame) {
                 const identificadorRelatorio = dadosDoExame.chaveRelatorio || dadosDoExame.previewUrl || dadosDoExame.chaveExame;
                 if (identificadorRelatorio) {
-                    salvarRelatorioLocal(usuarioId, identificadorRelatorio, camposAtualizados);
+                    salvarRelatorioLocal(usuarioId, identificadorRelatorio, { observacoes: novoValor });
                 }
             }
 
-            if (nomeDoCampo !== 'observacoes') {
-                const preferenciasAtuais = lerPreferenciasLocais(usuarioId, 'medico') || {};
-                salvarPreferenciasLocais(usuarioId, 'medico', {
-                    ...preferenciasAtuais,
-                    medicoNome: camposAtualizados.medicoNome,
-                    crm: camposAtualizados.crm,
-                    instituicao: camposAtualizados.instituicao
-                });
-            }
-            setStatusObservacoes('Dados do relatório preservados neste navegador.');
+            setStatusObservacoes('Observações preservadas neste navegador.');
         } catch (erroGravacao) {
             setStatusObservacoes(erroGravacao.message);
         }
@@ -319,7 +271,7 @@ export default function Resultado() {
         setStatusPdf('');
 
         if (!medicoRelatorio.trim()) {
-            setErroPdf('Informe o nome do profissional responsável nos dados do relatório.');
+            setErroPdf('Complete o nome do profissional em Meu Perfil para gerar o PDF.');
             return;
         }
 
@@ -488,18 +440,6 @@ export default function Resultado() {
                                 Imagem indisponível
                             </div>
                         )}
-
-                        {/* Painel de orientação clínica posicionado abaixo do Raio-X para equilibrar as duas colunas da tela */}
-                        <ApoioDecisaoClinica
-                            resultado={resultado}
-                            onInserirObservacoes={function (textoGerado) {
-                                let novoTextoObservacoes = textoGerado;
-                                if (observacoesRelatorio && observacoesRelatorio.trim()) {
-                                    novoTextoObservacoes = observacoesRelatorio.trim() + '\n\n' + textoGerado;
-                                }
-                                atualizarCampoDoRelatorio('observacoes', novoTextoObservacoes);
-                            }}
-                        />
                     </div>
 
                     <div className="resultado-dados">
@@ -566,66 +506,48 @@ export default function Resultado() {
                                 </div>
                             )}
                         </div>
+                    </div>
 
-                        <section className="dados-relatorio" aria-labelledby="titulo-dados-relatorio">
-                            <h2 id="titulo-dados-relatorio">Dados do relatório</h2>
-                            <label htmlFor="relatorio-medico">Profissional responsável</label>
-                            <input
-                                id="relatorio-medico"
-                                value={medicoRelatorio}
-                                maxLength={120}
-                                onChange={function (evento) { atualizarCampoDoRelatorio('medicoNome', evento.target.value); }}
-                                disabled={gerandoPdf}
-                                autoComplete="name"
-                                required
-                            />
+                    <div className="resultado-orientacao">
+                        <ApoioDecisaoClinica
+                            resultado={resultado}
+                            onInserirObservacoes={function (textoGerado) {
+                                const novoTexto = [observacoesRelatorio.trim(), textoGerado].filter(Boolean).join('\n\n');
+                                atualizarObservacoes(novoTexto);
+                            }}
+                        />
+                    </div>
 
-                            <label htmlFor="relatorio-crm">Registro (CRM / COREN / Matrícula)</label>
-                            <input
-                                id="relatorio-crm"
-                                value={crmRelatorio}
-                                maxLength={40}
-                                onChange={function (evento) { atualizarCampoDoRelatorio('crm', evento.target.value); }}
-                                disabled={gerandoPdf}
-                                placeholder="CRM ou registro profissional"
-                            />
-
-                            <label htmlFor="relatorio-instituicao">Unidade de Saúde / Instituição (opcional)</label>
-                            <input
-                                id="relatorio-instituicao"
-                                value={instituicaoRelatorio}
-                                maxLength={120}
-                                onChange={function (evento) { atualizarCampoDoRelatorio('instituicao', evento.target.value); }}
-                                disabled={gerandoPdf}
-                            />
-
-                            <label htmlFor="relatorio-observacoes">Observações clínicas (opcional)</label>
+                    <section className="resultado-relatorio" aria-labelledby="titulo-dados-relatorio">
+                        <div className="dados-relatorio">
+                            <h2 id="titulo-dados-relatorio">
+                                <label htmlFor="relatorio-observacoes">Observações clínicas <span>(opcional)</span></label>
+                            </h2>
                             <textarea
                                 id="relatorio-observacoes"
                                 value={observacoesRelatorio}
                                 maxLength={3000}
-                                onChange={function (evento) { atualizarCampoDoRelatorio('observacoes', evento.target.value); }}
+                                onChange={function (evento) { atualizarObservacoes(evento.target.value); }}
                                 disabled={gerandoPdf}
-                                rows={3}
+                                rows={4}
                                 placeholder="Registre suas observações para incluir no PDF."
                             />
                             <p className="relatorio-mensagem" aria-live="polite">{statusObservacoes}</p>
-                        </section>
+                        </div>
+
+                        <div className="relatorio-profissional">
+                            <div>
+                                <span className="resultado-info-label">Profissional responsável pelo PDF</span>
+                                <strong>{medicoRelatorio || 'Complete seu nome no perfil'}</strong>
+                                <p>{[cargoRelatorio, crmRelatorio, instituicaoRelatorio, setorRelatorio].filter(Boolean).join(' · ')}</p>
+                            </div>
+                            <Link to="/perfil">Editar dados em Meu Perfil</Link>
+                        </div>
 
                         <div className="resultado-acoes">
                             {erroRestauracao && (
                                 <p className="relatorio-mensagem relatorio-erro" role="alert">{erroRestauracao}</p>
                             )}
-
-                            <button
-                                className="botao-novo-exame botao-gerar-pdf"
-                                type="button"
-                                onClick={gerarRelatorioPdf}
-                                disabled={gerandoPdf || !previewUrl}
-                                aria-busy={gerandoPdf}
-                            >
-                                {textoBotaoPdf}
-                            </button>
 
                             {!previewUrl && (
                                 <p className="relatorio-mensagem">A radiografia precisa estar disponível para gerar o PDF.</p>
@@ -637,27 +559,39 @@ export default function Resultado() {
 
                             <p className="relatorio-mensagem" role="status" aria-live="polite">{statusPdf}</p>
 
-                            <button className="botao-novo-exame" onClick={function () { navegar('/novo-exame'); }}>
-                                + Realizar Novo Exame
-                            </button>
+                            <div className="resultado-botoes">
+                                <button
+                                    className="botao-novo-exame botao-gerar-pdf"
+                                    type="button"
+                                    onClick={gerarRelatorioPdf}
+                                    disabled={gerandoPdf || !previewUrl}
+                                    aria-busy={gerandoPdf}
+                                >
+                                    {textoBotaoPdf}
+                                </button>
 
-                            <button
-                                className="botao-novo-exame"
-                                style={{ background: '#4b5563' }}
-                                onClick={function () { navegar('/historico'); }}
-                            >
-                                ⏱ Ver no Histórico
-                            </button>
+                                <button className="botao-novo-exame" onClick={function () { navegar('/novo-exame'); }}>
+                                    + Realizar Novo Exame
+                                </button>
 
-                            <button
-                                className="botao-novo-exame"
-                                style={{ background: 'transparent', border: '1px solid #2f6fe0', color: '#2f6fe0' }}
-                                onClick={function () { navegar('/dashboard'); }}
-                            >
-                                ← Voltar ao Dashboard
-                            </button>
+                                <button
+                                    className="botao-novo-exame"
+                                    style={{ background: '#4b5563' }}
+                                    onClick={function () { navegar('/historico'); }}
+                                >
+                                    ⏱ Ver no Histórico
+                                </button>
+
+                                <button
+                                    className="botao-novo-exame"
+                                    style={{ background: 'transparent', border: '1px solid #2f6fe0', color: '#2f6fe0' }}
+                                    onClick={function () { navegar('/dashboard'); }}
+                                >
+                                    ← Voltar ao Dashboard
+                                </button>
+                            </div>
                         </div>
-                    </div>
+                    </section>
                 </section>
             </main>
         </div>

@@ -275,31 +275,18 @@ export default function Historico() {
         const dadosDoExame = dadosResultado(exame);
 
         let nomeMedicoFinal = '';
-        if (dadosLocaisRelatorio.medicoNome) {
-            nomeMedicoFinal = dadosLocaisRelatorio.medicoNome;
-        } else if (medicoPreferencias.medicoNome) {
+        if (medicoPreferencias.medicoNome) {
             nomeMedicoFinal = medicoPreferencias.medicoNome;
         } else if (!medicoNome.includes('@')) {
             nomeMedicoFinal = medicoNome;
         }
 
-        let crmFinal = '';
-        if (dadosLocaisRelatorio.crm) {
-            crmFinal = dadosLocaisRelatorio.crm;
-        } else if (medicoPreferencias.crm) {
-            crmFinal = medicoPreferencias.crm;
-        }
-
-        let instituicaoFinal = '';
-        if (dadosLocaisRelatorio.instituicao) {
-            instituicaoFinal = dadosLocaisRelatorio.instituicao;
-        } else if (medicoPreferencias.instituicao) {
-            instituicaoFinal = medicoPreferencias.instituicao;
-        }
+        const crmFinal = medicoPreferencias.crm || '';
+        const instituicaoFinal = medicoPreferencias.instituicao || '';
 
         let observacoesFinal = '';
-        if (dadosLocaisRelatorio.observacoes) {
-            observacoesFinal = dadosLocaisRelatorio.observacoes;
+        if (Object.hasOwn(dadosLocaisRelatorio, 'observacoes')) {
+            observacoesFinal = dadosLocaisRelatorio.observacoes || '';
         } else if (medicoPreferencias.observacaoPadrao) {
             observacoesFinal = medicoPreferencias.observacaoPadrao;
         }
