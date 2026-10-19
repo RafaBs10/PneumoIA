@@ -1,5 +1,7 @@
+import BarraLateral from '../../componentes/BarraLateral';
+import { comPrazo } from '../../lib/feedback';
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import {
     guardarResultado,
@@ -22,6 +24,7 @@ export default function Resultado() {
     const chaveNaUrl = parametros.get('exame');
     const [dadosDoExame, setDadosDoExame] = useState(null);
     const [restaurando, setRestaurando] = useState(true);
+    const [tentativaRestauracao, setTentativaRestauracao] = useState(0);
     const [erroRestauracao, setErroRestauracao] = useState('');
     const [usuarioId, setUsuarioId] = useState('');
     const [statusObservacoes, setStatusObservacoes] = useState('');
@@ -47,7 +50,8 @@ export default function Resultado() {
             setErroRestauracao('');
 
             try {
-                const { data: respostaAuth } = await supabase.auth.getUser();
+                const { data: respostaAuth, error: erroAuth } = await comPrazo(supabase.auth.getUser(), 'Não foi possível verificar sua conta.');
+                if (erroAuth) throw erroAuth;
                 if (!componenteAtivo) return;
 
                 const usuarioLogado = respostaAuth?.user;
@@ -96,12 +100,16 @@ export default function Resultado() {
                     }
                     dadosRecuperados = { ...estadoDaRota, chaveExame: chaveFinal };
                     try {
-                        dadosRecuperados = await guardarResultado(usuarioLogado.id, dadosRecuperados);
+                        dadosRecuperados = await comPrazo(guardarResultado(usuarioLogado.id, dadosRecuperados), 'Não foi possível guardar o exame neste navegador.', 5000);
                     } catch {
                         setErroRestauracao('Não foi possível preservar este exame ao atualizar a página.');
                     }
                 } else {
-                    dadosRecuperados = await restaurarResultado(usuarioLogado.id, chaveNaUrl);
+                    try {
+                        dadosRecuperados = await comPrazo(restaurarResultado(usuarioLogado.id, chaveNaUrl), 'Não foi possível recuperar o exame neste navegador.', 5000);
+                    } catch {
+                        dadosRecuperados = null;
+                    }
                 }
 
                 if (!componenteAtivo) return;
@@ -120,12 +128,13 @@ export default function Resultado() {
                             consulta = consulta.eq('id', chaveNaUrl);
                         }
 
-                        const { data: exameDoBanco } = await consulta.maybeSingle();
+                        const { data: exameDoBanco, error: erroConsulta } = await comPrazo(consulta.maybeSingle(), 'A consulta do exame demorou mais que o esperado.');
+                        if (erroConsulta) throw erroConsulta;
 
                         if (exameDoBanco) {
                             dadosRecuperados = dadosResultado(exameDoBanco);
                             try {
-                                await guardarResultado(usuarioLogado.id, dadosRecuperados);
+                                await comPrazo(guardarResultado(usuarioLogado.id, dadosRecuperados), 'Não foi possível guardar o exame neste navegador.', 5000);
                             } catch {
                                 // cache local opcional
                             }
@@ -178,6 +187,11 @@ export default function Resultado() {
                 } else if (preferenciasMedico.observacaoPadrao) {
                     observacoesIniciais = preferenciasMedico.observacaoPadrao;
                 }
+                if (dadosSalvos && Object.hasOwn(dadosSalvos, 'observacoes')) {
+                    observacoesIniciais = dadosSalvos.observacoes || '';
+                } else if (dadosRecuperados.sintomas?.trim()) {
+                    observacoesIniciais = [observacoesIniciais, `Queixa/sintomas informados: ${dadosRecuperados.sintomas.trim()}`].filter(Boolean).join('\n\n');
+                }
 
                 const camposCarregados = {
                     medicoNome: nomeInicialMedico,
@@ -215,7 +229,7 @@ export default function Resultado() {
         return function () {
             componenteAtivo = false;
         };
-    }, [estadoDaRota, chaveNaUrl, navegar]);
+    }, [estadoDaRota, chaveNaUrl, navegar, tentativaRestauracao]);
 
     // Atualiza um campo de texto do relatório e salva no armazenamento local
     function atualizarCampoDoRelatorio(nomeDoCampo, novoValor) {
@@ -273,32 +287,14 @@ export default function Resultado() {
 
         return (
             <div className="tela-dashboard pagina-resultado">
-                <aside className="barra-lateral">
-                    <Link to="/dashboard" className="marca-lateral" style={{ textDecoration: 'none' }}>
-                        <img src={logoPneumoIA} alt="Logo PneumoIA" className="logo-img-lateral" />
-                        <span className="titulo-lateral">Pneumo<span className="destaque-claro">IA</span></span>
-                    </Link>
-                    <nav className="menu-lateral">
-                        <Link to="/dashboard" className="item-menu">
-                            <span className="icone-menu">▦</span> Dashboard
-                        </Link>
-                        <Link to="/novo-exame" className="item-menu">
-                            <span className="icone-menu">+</span> Novo Exame
-                        </Link>
-                        <Link to="/historico" className="item-menu">
-                            <span className="icone-menu">⏱</span> Histórico
-                        </Link>
-                        <Link to="/perfil" className="item-menu">
-                            <span className="icone-menu">👤</span> Meu Perfil
-                        </Link>
-                    </nav>
-                </aside>
+                <BarraLateral />
                 <main className="conteudo-principal" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
                     <h2>{tituloTelaCarregamento}</h2>
                     <p style={{ color: '#6b7280', margin: '12px 0 24px' }} role="status">
                         {textoStatusCarregamento}
                     </p>
-                    <div style={{ display: 'flex', gap: '12px' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
+                        {!restaurando && <button type="button" className="botao-novo-exame" onClick={() => setTentativaRestauracao(valor => valor + 1)}>Tentar novamente</button>}
                         <button className="botao-novo-exame" onClick={function () { navegar('/novo-exame'); }}>
                             Fazer Novo Exame
                         </button>
@@ -463,30 +459,7 @@ export default function Resultado() {
 
     return (
         <div className="tela-dashboard pagina-resultado">
-            <aside className="barra-lateral">
-                <Link to="/dashboard" className="marca-lateral" style={{ textDecoration: 'none' }}>
-                    <img src={logoPneumoIA} alt="Logo PneumoIA" className="logo-img-lateral" />
-                    <span className="titulo-lateral">Pneumo<span className="destaque-claro">IA</span></span>
-                </Link>
-                <nav className="menu-lateral">
-                    <Link to="/dashboard" className="item-menu">
-                        <span className="icone-menu">▦</span>
-                        Dashboard
-                    </Link>
-                    <Link to="/novo-exame" className="item-menu item-menu-ativo">
-                        <span className="icone-menu">+</span>
-                        Novo Exame
-                    </Link>
-                    <Link to="/historico" className="item-menu">
-                        <span className="icone-menu">⏱</span>
-                        Histórico
-                    </Link>
-                    <Link to="/perfil" className="item-menu">
-                        <span className="icone-menu">👤</span>
-                        Meu Perfil
-                    </Link>
-                </nav>
-            </aside>
+            <BarraLateral />
 
             <main className="conteudo-principal">
                 <header className="cabecalho-novoexame">
@@ -504,6 +477,7 @@ export default function Resultado() {
                     </div>
                 </header>
 
+                {dadosDoExame.avisoFila && <p role="alert" className="estado-dados">{dadosDoExame.avisoFila}</p>}
                 <section className="cartao-resultado">
                     <div className="resultado-imagem">
                         <p className="resultado-label-imagem">Visualização Diagnóstica (Raio-X)</p>
@@ -558,7 +532,7 @@ export default function Resultado() {
                                         {textoConfiancaExibicao}
                                     </span>
                                 </div>
-                                <div className="resultado-barra-container" role="progressbar" aria-valuenow={confiancaNumerica} aria-valuemin="0" aria-valuemax="100">
+                                <div className="resultado-barra-container" role="progressbar" aria-label="Confiança da detecção" aria-valuenow={confiancaNumerica} aria-valuemin="0" aria-valuemax="100">
                                     <div
                                         className="resultado-barra-preenchimento"
                                         style={{
@@ -580,7 +554,7 @@ export default function Resultado() {
                                             {textoConfiancaSubtipoExibicao}
                                         </span>
                                     </div>
-                                    <div className="resultado-barra-container" role="progressbar" aria-valuenow={confiancaSubtipoNumerica} aria-valuemin="0" aria-valuemax="100">
+                                    <div className="resultado-barra-container" role="progressbar" aria-label="Confiança do subtipo" aria-valuenow={confiancaSubtipoNumerica} aria-valuemin="0" aria-valuemax="100">
                                         <div
                                             className="resultado-barra-preenchimento"
                                             style={{

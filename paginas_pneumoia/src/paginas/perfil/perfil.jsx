@@ -1,5 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { comPrazo } from '../../lib/feedback';
+import BarraLateral from '../../componentes/BarraLateral';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import {
     lerPreferenciasLocais,
@@ -30,75 +32,82 @@ export default function Perfil() {
     const [dataUltimoExame, setDataUltimoExame] = useState('Nenhum exame ainda');
 
     const [carregando, setCarregando] = useState(true);
+    const [erroCarregamento, setErroCarregamento] = useState('');
     const [salvandoDados, setSalvandoDados] = useState(false);
     const [salvandoSenha, setSalvandoSenha] = useState(false);
     const [mensagemSucesso, setMensagemSucesso] = useState('');
     const [mensagemErro, setMensagemErro] = useState('');
 
-    useEffect(function () {
-        carregarDadosDoPerfil();
-    }, []);
-
     // pega os dados do usuario logado no supabase e o que ja tiver salvo no navegador
-    async function carregarDadosDoPerfil() {
+    const carregarDadosDoPerfil = useCallback(async function () {
         setCarregando(true);
+        setErroCarregamento('');
+        try {
+            const { data: respostaAuth, error: erroAuth } = await comPrazo(supabase.auth.getUser(), 'Não foi possível verificar sua conta.');
+            if (erroAuth) throw erroAuth;
+            const usuarioLogado = respostaAuth?.user;
 
-        const { data: respostaAuth } = await supabase.auth.getUser();
-        const usuarioLogado = respostaAuth?.user;
-
-        if (!usuarioLogado) {
-            navegar('/login');
-            return;
-        }
-
-        setUsuarioId(usuarioLogado.id);
-        setEmailConta(usuarioLogado.email || '');
-
-        // puxa o que ja estava salvo nas preferencias locais do medico/enfermeiro
-        const preferenciasSalvas = lerPreferenciasLocais(usuarioLogado.id, 'medico') || {};
-
-        let nomeInicial = '';
-        if (preferenciasSalvas.medicoNome) {
-            nomeInicial = preferenciasSalvas.medicoNome;
-        } else if (usuarioLogado.user_metadata && usuarioLogado.user_metadata.nome) {
-            nomeInicial = usuarioLogado.user_metadata.nome;
-        } else if (usuarioLogado.email) {
-            nomeInicial = usuarioLogado.email;
-        }
-
-        let cargoInicial = 'Médico(a)';
-        if (preferenciasSalvas.cargo) {
-            cargoInicial = preferenciasSalvas.cargo;
-        } else if (usuarioLogado.user_metadata && usuarioLogado.user_metadata.cargo) {
-            cargoInicial = usuarioLogado.user_metadata.cargo;
-        }
-
-        setNomeProfissional(nomeInicial);
-        setCargoProfissional(cargoInicial);
-        setRegistroProfissional(preferenciasSalvas.crm || '');
-        setInstituicaoPadrao(preferenciasSalvas.instituicao || '');
-        setSetorPadrao(preferenciasSalvas.setor || '');
-        setObservacaoPadrao(preferenciasSalvas.observacaoPadrao || '');
-
-        // busca quantos exames essa conta ja fez pra mostrar nos cards de cima
-        const { data: examesEncontrados } = await supabase
-            .from('exames')
-            .select('id, data_exame')
-            .eq('medico_id', usuarioLogado.id)
-            .order('data_exame', { ascending: false });
-
-        if (examesEncontrados) {
-            const examesAtivos = removerExamesExcluidosDaLista(usuarioLogado.id, examesEncontrados);
-            setTotalAnalisados(examesAtivos.length);
-
-            if (examesAtivos.length > 0 && examesAtivos[0].data_exame) {
-                const dataFormatada = new Date(examesAtivos[0].data_exame).toLocaleString('pt-BR');
-                setDataUltimoExame(dataFormatada);
+            if (!usuarioLogado) {
+                navegar('/login');
+                return;
             }
-        }
 
-        setCarregando(false);
-    }
+            setUsuarioId(usuarioLogado.id);
+            setEmailConta(usuarioLogado.email || '');
+
+            // puxa o que ja estava salvo nas preferencias locais do medico/enfermeiro
+            const preferenciasSalvas = lerPreferenciasLocais(usuarioLogado.id, 'medico') || {};
+
+            let nomeInicial = '';
+            if (preferenciasSalvas.medicoNome) {
+                nomeInicial = preferenciasSalvas.medicoNome;
+            } else if (usuarioLogado.user_metadata && usuarioLogado.user_metadata.nome) {
+                nomeInicial = usuarioLogado.user_metadata.nome;
+            } else if (usuarioLogado.email) {
+                nomeInicial = usuarioLogado.email;
+            }
+
+            let cargoInicial = 'Médico(a)';
+            if (preferenciasSalvas.cargo) {
+                cargoInicial = preferenciasSalvas.cargo;
+            } else if (usuarioLogado.user_metadata && usuarioLogado.user_metadata.cargo) {
+                cargoInicial = usuarioLogado.user_metadata.cargo;
+            }
+
+            setNomeProfissional(nomeInicial);
+            setCargoProfissional(cargoInicial);
+            setRegistroProfissional(preferenciasSalvas.crm || '');
+            setInstituicaoPadrao(preferenciasSalvas.instituicao || '');
+            setSetorPadrao(preferenciasSalvas.setor || '');
+            setObservacaoPadrao(preferenciasSalvas.observacaoPadrao || '');
+
+            // busca quantos exames essa conta ja fez pra mostrar nos cards de cima
+            const { data: examesEncontrados, error: erroConsulta } = await comPrazo(supabase
+                .from('exames')
+                .select('id, data_exame')
+                .eq('medico_id', usuarioLogado.id)
+                .order('data_exame', { ascending: false }), 'A consulta dos exames demorou mais que o esperado.');
+            if (erroConsulta) throw erroConsulta;
+
+            if (examesEncontrados) {
+                const examesAtivos = removerExamesExcluidosDaLista(usuarioLogado.id, examesEncontrados);
+                setTotalAnalisados(examesAtivos.length);
+
+                if (examesAtivos.length > 0 && examesAtivos[0].data_exame) {
+                    const dataFormatada = new Date(examesAtivos[0].data_exame).toLocaleString('pt-BR');
+                    setDataUltimoExame(dataFormatada);
+                }
+            }
+
+
+        } catch {
+            setErroCarregamento('Não foi possível carregar os dados. Confira sua conexão e tente novamente.');
+        } finally {
+            setCarregando(false);
+        }
+    }, [navegar]);
+
+    useEffect(() => { carregarDadosDoPerfil(); }, [carregarDadosDoPerfil]);
 
     // salva os dados profissionais pra ja preencher automatico nos proximos laudos em PDF
     async function salvarDadosProfissionais(evento) {
@@ -114,6 +123,10 @@ export default function Perfil() {
         setSalvandoDados(true);
 
         try {
+            const { error: erroAtualizacao } = await comPrazo(supabase.auth.updateUser({
+                data: { nome: nomeProfissional.trim(), cargo: cargoProfissional }
+            }), 'A atualização da conta demorou mais que o esperado.');
+            if (erroAtualizacao) throw new Error('Não foi possível atualizar o perfil. Confira sua conexão e tente novamente.');
             // salva no navegador pra puxar rapido na tela de resultado e no PDF
             salvarPreferenciasLocais(usuarioId, 'medico', {
                 medicoNome: nomeProfissional.trim(),
@@ -124,13 +137,6 @@ export default function Perfil() {
                 observacaoPadrao: observacaoPadrao.trim()
             });
 
-            // atualiza tambem o nome no cadastro do supabase
-            await supabase.auth.updateUser({
-                data: {
-                    nome: nomeProfissional.trim(),
-                    cargo: cargoProfissional
-                }
-            });
 
             setMensagemSucesso('Dados do perfil salvos! Eles já serão usados automaticamente nos próximos relatórios.');
         } catch (falha) {
@@ -234,27 +240,7 @@ export default function Perfil() {
 
     return (
         <div className="tela-dashboard tela-perfil">
-            <aside className="barra-lateral">
-                <Link to="/dashboard" className="marca-lateral" style={{ textDecoration: 'none' }}>
-                    <img src={logoPneumoIA} alt="Logo PneumoIA" className="logo-img-lateral" />
-                    <span className="titulo-lateral">Pneumo<span className="destaque-claro">IA</span></span>
-                </Link>
-
-                <nav className="menu-lateral">
-                    <Link to="/dashboard" className="item-menu">
-                        <span className="icone-menu">▦</span> Dashboard
-                    </Link>
-                    <Link to="/novo-exame" className="item-menu">
-                        <span className="icone-menu">+</span> Novo Exame
-                    </Link>
-                    <Link to="/historico" className="item-menu">
-                        <span className="icone-menu">⏱</span> Histórico
-                    </Link>
-                    <Link to="/perfil" className="item-menu item-menu-ativo">
-                        <span className="icone-menu">👤</span> Meu Perfil
-                    </Link>
-                </nav>
-            </aside>
+            <BarraLateral />
 
             <main className="conteudo-principal">
                 <header className="cabecalho-dashboard">
@@ -311,19 +297,23 @@ export default function Perfil() {
                     </div>
                 )}
 
+                {erroCarregamento && <section className="estado-dados">
+                    <p role="alert">{erroCarregamento}</p>
+                    <button type="button" className="btn-ver-laudo" onClick={carregarDadosDoPerfil}>Tentar novamente</button>
+                </section>}
                 {carregando && (
                     <div className="cartao-perfil">
                         <p style={{ color: '#6b7280' }}>Carregando informações do seu perfil...</p>
                     </div>
                 )}
 
-                {!carregando && (
+                {!carregando && !erroCarregamento && (
                     <div className="grade-perfil">
                         {/* coluna da esquerda: dados profissionais e do laudo */}
                         <form className="cartao-perfil" onSubmit={salvarDadosProfissionais}>
                             <h2 className="titulo-cartao-perfil">Dados do Profissional e Laudo PDF</h2>
                             <p className="subtitulo-cartao-perfil">
-                                Essas informações preenchem automaticamente seus relatórios em PDF.
+                                Essas informações preenchem seus PDFs. Registro, unidade, setor e observação padrão ficam salvos neste navegador.
                             </p>
 
                             <div className="campo-perfil">

@@ -1,5 +1,6 @@
+import BarraLateral from '../../componentes/BarraLateral';
 import React, { useState, useRef, useEffect } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import {
     guardarResultado,
@@ -37,7 +38,9 @@ export default function NovoExame() {
     const pendenteRef = useRef({});
     const dadosFormularioRef = useRef({
         nomePaciente: pacienteAtendido ? (pacienteAtendido.nome || '') : '',
-        idPaciente: pacienteAtendido ? (pacienteAtendido.prontuario || pacienteAtendido.id || '') : ''
+        idPaciente: pacienteAtendido ? (pacienteAtendido.prontuario || pacienteAtendido.id || '') : '',
+        sintomasPaciente: pacienteAtendido?.sintomas || '',
+        agendamentoId: pacienteAtendido?.id || null
     });
     const ocupadoRef = useRef(false);
     const componenteAtivoRef = useRef(true);
@@ -91,25 +94,32 @@ export default function NovoExame() {
                 }
                 setPrefixoProfissional(prefixoCalculado);
 
-                // se o medico clicou em "Atender" na fila de agendamentos, carrega os dados dele diretamente
-                if (pacienteAtendido) {
+                const rascunhoSalvo = await lerNovoExame(usuarioLogado.id);
+                if (!componenteAtivoRef.current) return;
+
+                // Um rascunho do mesmo atendimento tem prioridade sobre os dados originais.
+                if (pacienteAtendido && rascunhoSalvo?.agendamentoId !== pacienteAtendido.id) {
                     const nomePreenchido = pacienteAtendido.nome || '';
                     const idPreenchido = pacienteAtendido.prontuario || pacienteAtendido.id || '';
                     const sintomasPreenchidos = pacienteAtendido.sintomas || '';
 
                     dadosFormularioRef.current = {
                         nomePaciente: nomePreenchido,
-                        idPaciente: idPreenchido
+                        idPaciente: idPreenchido,
+                        sintomasPaciente: sintomasPreenchidos,
+                        agendamentoId: pacienteAtendido.id
                     };
                     setNomePaciente(nomePreenchido);
                     setIdPaciente(idPreenchido);
                     setSintomasPaciente(sintomasPreenchidos);
+                    pendenteRef.current = {};
+                    setImagemSelecionada(null);
+                    await salvarNovoExame(usuarioLogado.id, dadosFormularioRef.current, null);
                     setMensagemRascunho('Paciente carregado da fila de agendamentos com horário marcado.');
                     setRestaurando(false);
                     return;
                 }
 
-                const rascunhoSalvo = await lerNovoExame(usuarioLogado.id);
                 if (!componenteAtivoRef.current || !rascunhoSalvo) return;
 
                 if (rascunhoSalvo.pendente && rascunhoSalvo.pendente.salvo && rascunhoSalvo.pendente.resultadoSalvo) {
@@ -128,10 +138,13 @@ export default function NovoExame() {
 
                 dadosFormularioRef.current = {
                     nomePaciente: rascunhoSalvo.nomePaciente || '',
-                    idPaciente: rascunhoSalvo.idPaciente || ''
+                    idPaciente: rascunhoSalvo.idPaciente || '',
+                    sintomasPaciente: rascunhoSalvo.sintomasPaciente || '',
+                    agendamentoId: rascunhoSalvo.agendamentoId || null
                 };
                 setNomePaciente(dadosFormularioRef.current.nomePaciente);
                 setIdPaciente(dadosFormularioRef.current.idPaciente);
+                setSintomasPaciente(dadosFormularioRef.current.sintomasPaciente);
 
                 if (rascunhoSalvo.pendente) {
                     pendenteRef.current = rascunhoSalvo.pendente;
@@ -163,7 +176,7 @@ export default function NovoExame() {
                 requisicaoRef.current.abort();
             }
         };
-    }, [navegar]);
+    }, [navegar, pacienteAtendido]);
 
     // Gera preview da imagem selecionada
     useEffect(function () {
@@ -202,6 +215,8 @@ export default function NovoExame() {
 
         if (campo === 'nomePaciente') {
             setNomePaciente(valor);
+        } else if (campo === 'sintomasPaciente') {
+            setSintomasPaciente(valor);
         } else {
             setIdPaciente(valor);
         }
@@ -408,9 +423,14 @@ export default function NovoExame() {
                 throw new Error('Não foi possível salvar o exame no banco. Tente novamente.');
             }
 
-            // se era um paciente agendado, remove da fila de espera
-            if (pacienteAtendido && pacienteAtendido.id) {
-                removerPacienteAtendido(usuarioId, pacienteAtendido.id);
+            let avisoFila = '';
+            // O exame salvo continua disponível mesmo se o armazenamento local falhar.
+            if (dadosFormularioRef.current.agendamentoId) {
+                try {
+                    removerPacienteAtendido(usuarioId, dadosFormularioRef.current.agendamentoId);
+                } catch {
+                    avisoFila = 'O exame foi salvo, mas não foi possível atualizar a fila neste navegador. Confira o atendimento no dashboard.';
+                }
             }
 
             const dadosExameConcluido = {
@@ -420,6 +440,7 @@ export default function NovoExame() {
                 idPaciente: idPaciente,
                 nomePaciente: nomePaciente,
                 sintomas: sintomasPaciente,
+                avisoFila,
                 dataExame: new Date().toLocaleString('pt-BR'),
             };
 
@@ -485,30 +506,7 @@ export default function NovoExame() {
 
     return (
         <div className="tela-dashboard">
-            <aside className="barra-lateral">
-                <Link to="/dashboard" className="marca-lateral" style={{ textDecoration: 'none' }}>
-                    <img src={logoPneumoIA} alt="Logo PneumoIA" className="logo-img-lateral" />
-                    <span className="titulo-lateral">Pneumo<span className="destaque-claro">IA</span></span>
-                </Link>
-                <nav className="menu-lateral">
-                    <Link to="/dashboard" className="item-menu">
-                        <span className="icone-menu">▦</span>
-                        Dashboard
-                    </Link>
-                    <Link to="/novo-exame" className="item-menu item-menu-ativo">
-                        <span className="icone-menu">+</span>
-                        Novo Exame
-                    </Link>
-                    <Link to="/historico" className="item-menu">
-                        <span className="icone-menu">⏱</span>
-                        Histórico
-                    </Link>
-                    <Link to="/perfil" className="item-menu">
-                        <span className="icone-menu">👤</span>
-                        Meu Perfil
-                    </Link>
-                </nav>
-            </aside>
+            <BarraLateral />
 
             <main className="conteudo-principal">
                 <header className="cabecalho-novoexame">
@@ -526,49 +524,50 @@ export default function NovoExame() {
                     </div>
                 </header>
 
-                <section className="cartao-formulario">
+                <form className="cartao-formulario" onSubmit={evento => { evento.preventDefault(); enviarImagemParaAnalise(); }}>
                     <div className="coluna-paciente">
-                        <h2 className="titulo-coluna">Dados paciente</h2>
+                        <h2 className="titulo-coluna">Dados do paciente</h2>
 
                         {pacienteAtendido && (
                             <div className="banner-paciente-agendado">
                                 <span className="icone-banner">👤</span>
                                 <div className="texto-banner">
                                     <strong>Atendimento: {pacienteAtendido.nome}</strong>
-                                    <span>Agendado para hoje às {pacienteAtendido.horario} • {pacienteAtendido.idade}</span>
+                                    <span>Agendado para {pacienteAtendido.data || 'hoje'} às {pacienteAtendido.horario}</span>
                                 </div>
                             </div>
                         )}
 
-                        <label className="rotulo-campo">Nome do paciente</label>
+                        <label className="rotulo-campo" htmlFor="exame-paciente">Nome do paciente</label>
                         <input
                             type="text"
                             className="campo-id-paciente"
-                            placeholder="Digite o nome do paciente"
+                            id="exame-paciente" autoComplete="off" placeholder="Digite o nome do paciente"
                             value={nomePaciente}
                             onChange={function (evento) { atualizarDadosDoPaciente('nomePaciente', evento.target.value); }}
                             disabled={carregando || restaurando}
                             style={{ marginBottom: '12px' }}
                         />
 
-                        <label className="rotulo-campo">ID do exame / Prontuário</label>
+                        <label className="rotulo-campo" htmlFor="exame-codigo">ID do exame / Prontuário</label>
                         <input
                             type="text"
                             className="campo-id-paciente"
-                            placeholder="Digite o ID ou prontuário"
+                            id="exame-codigo" placeholder="Digite o ID ou prontuário"
                             value={idPaciente}
                             onChange={function (evento) { atualizarDadosDoPaciente('idPaciente', evento.target.value); }}
                             disabled={carregando || restaurando}
                             style={{ marginBottom: '12px' }}
                         />
 
-                        <label className="rotulo-campo">Sintomas clínicos / Queixa</label>
+                        <label className="rotulo-campo" htmlFor="exame-sintomas">Sintomas clínicos / Queixa</label>
                         <textarea
+                            id="exame-sintomas"
                             className="campo-sintomas-paciente"
                             placeholder="Descreva os sintomas relatados pelo paciente"
                             rows="3"
                             value={sintomasPaciente}
-                            onChange={function (evento) { setSintomasPaciente(evento.target.value); }}
+                            onChange={function (evento) { atualizarDadosDoPaciente('sintomasPaciente', evento.target.value); }}
                             disabled={carregando || restaurando}
                             style={{ marginBottom: '12px' }}
                         />
@@ -600,7 +599,9 @@ export default function NovoExame() {
                             </p>
                         )}
 
-                        <div
+                        <button
+                            type="button" disabled={carregando || restaurando}
+                            aria-label={previewUrl ? 'Trocar radiografia' : 'Selecionar radiografia'}
                             className="area-upload"
                             onClick={function () {
                                 if (!carregando && !restaurando && inputArquivoRef.current) {
@@ -612,19 +613,20 @@ export default function NovoExame() {
                             style={{ cursor: 'pointer' }}
                         >
                             {previewUrl ? (
-                                <img src={previewUrl} alt="Preview" style={{ maxHeight: '200px', borderRadius: '6px' }} />
+                                <img src={previewUrl} alt="Radiografia selecionada" style={{ maxHeight: '200px', borderRadius: '6px' }} />
                             ) : (
                                 <>
                                     <span className="icone-upload">
                                         <img src={logoPneumoIA} alt="Logo PneumoIA" className="logo-img-lateral" />
                                     </span>
-                                    <p className="texto-upload-titulo">Upload</p>
+                                    <p className="texto-upload-titulo">Selecionar radiografia</p>
                                     <p className="texto-upload-sub">Arraste e solte a imagem aqui<br />ou clique para selecionar</p>
                                 </>
                             )}
-                        </div>
+                        </button>
 
                         <input
+                            aria-label="Arquivo da radiografia"
                             ref={inputArquivoRef}
                             type="file"
                             accept=".png,.jpg,.jpeg"
@@ -663,7 +665,7 @@ export default function NovoExame() {
                         <div className="acoes-formulario">
                             <button
                                 className="botao-upload"
-                                onClick={enviarImagemParaAnalise}
+                                type="submit"
                                 disabled={carregando || restaurando}
                                 aria-busy={carregando}
                             >
@@ -683,7 +685,7 @@ export default function NovoExame() {
                             )}
                         </div>
                     </div>
-                </section>
+                </form>
             </main>
         </div>
     );

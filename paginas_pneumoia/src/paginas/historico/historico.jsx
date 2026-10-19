@@ -1,3 +1,4 @@
+import BarraLateral from '../../componentes/BarraLateral';
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
@@ -633,34 +634,7 @@ export default function Historico() {
 
     return (
         <div className="tela-dashboard tela-historico">
-            <aside className="barra-lateral">
-                <Link to="/dashboard" className="marca-lateral" style={{ textDecoration: 'none' }}>
-                    <img src={logoPneumoIA} alt="Logo PneumoIA" className="logo-img-lateral" />
-                    <span className="titulo-lateral">Pneumo<span className="destaque-claro">IA</span></span>
-                </Link>
-
-                <nav className="menu-lateral">
-                    <Link to="/dashboard" className="item-menu">
-                        <span className="icone-menu">▦</span>
-                        Dashboard
-                    </Link>
-
-                    <Link to="/novo-exame" className="item-menu">
-                        <span className="icone-menu">+</span>
-                        Novo Exame
-                    </Link>
-
-                    <Link to="/historico" className="item-menu item-menu-ativo">
-                        <span className="icone-menu">⏱</span>
-                        Histórico
-                    </Link>
-
-                    <Link to="/perfil" className="item-menu">
-                        <span className="icone-menu">👤</span>
-                        Meu Perfil
-                    </Link>
-                </nav>
-            </aside>
+            <BarraLateral />
 
             <main className="conteudo-principal">
                 <header className="cabecalho-historico">
@@ -849,7 +823,7 @@ export default function Historico() {
 
                 {!carregando && (
                     <p className="historico-contagem">
-                        Exibindo {examesFiltrados.length} de {listaDeExames.length} exames.
+                        Encontrados {examesFiltrados.length} de {listaDeExames.length} exames.
                     </p>
                 )}
 
@@ -883,7 +857,7 @@ export default function Historico() {
                         </button>
 
                         <button
-                            className="btn-ver-laudo"
+                            className="btn-ver-laudo acao-exportar"
                             type="button"
                             disabled={examesSelecionados.size === 0 || acaoOcupada}
                             onClick={baixarRelatoriosEmLote}
@@ -908,7 +882,7 @@ export default function Historico() {
                     )}
 
                     {!carregando && examesFiltrados.length > 0 && (
-                        <div className="rolagem-tabela-historico">
+                        <div className="rolagem-tabela-historico" role="region" aria-label="Histórico de exames - tabela com rolagem horizontal" tabIndex={0}>
                             <table className="tabela-historico">
                                 <thead>
                                     <tr>

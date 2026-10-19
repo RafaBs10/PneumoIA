@@ -1,10 +1,13 @@
-.controles-zoom { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-.controles-zoom button { border: 1px solid #a7b3c2; background: #fff; color: #1f2937; border-radius: 6px; padding: 7px 10px; font: inherit; font-size: 13px; cursor: pointer; }
-.controles-zoom button:disabled { opacity: 0.5; cursor: not-allowed; }
-.controles-zoom input { width: 120px; accent-color: #2f6fe0; }
+.controles-zoom { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.controles-zoom button { border: 1px solid #a7b3c2; background: #fff; color: #1f2937; border-radius: 6px; padding: 8px 10px; min-height: 36px; font: inherit; font-size: 13px; cursor: pointer; }
+.controles-zoom button:disabled { opacity: 0.55; cursor: not-allowed; }
+.controles-zoom input { width: 120px; accent-color: #245cc4; }
 .controles-zoom output { font-size: 13px; color: #374151; min-width: 40px; }
-.controles-zoom button:focus-visible, .viewport-radiografia:focus-visible { outline: 3px solid #2f6fe0; outline-offset: 3px; }
-.viewport-radiografia { height: 400px; width: 100%; overflow: auto; background: #000; border-radius: 8px; cursor: grab; }
+.viewport-radiografia { height: 400px; width: 100%; overflow: auto; background: #000; border-radius: 8px; cursor: grab; overflow-anchor: none; }
 .viewport-radiografia:active { cursor: grabbing; }
-.canvas-radiografia img { width: 100%; height: 100%; object-fit: contain; max-width: none; user-select: none; }
-.ajuda-zoom { font-size: 12px; line-height: 1.5; color: #4b5563; margin-top: 8px; }
+.canvas-radiografia { display: flex; align-items: center; justify-content: center; }
+.canvas-radiografia img { display: block; flex-shrink: 0; max-width: none; user-select: none; }
+.canvas-radiografia img[hidden] { display: none; }
+.estado-radiografia { padding: 24px; text-align: center; color: #fff; line-height: 1.6; }
+.estado-radiografia button { border: 1px solid #a7b3c2; border-radius: 6px; background: #fff; color: #1f2937; padding: 10px 14px; font: inherit; cursor: pointer; }
+.ajuda-zoom { font-size: 13px; line-height: 1.5; color: #4b5563; margin-top: 10px; }

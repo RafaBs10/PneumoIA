@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
-import logoPneumoIA from '../../assets/PneumoIA.png';
+import { mensagemAutenticacao } from '../../lib/feedback';
+import logo from '../../assets/PneumoIA.png';
 import './style.css';
 
 export default function CadastroPneumoIA() {
@@ -10,154 +11,69 @@ export default function CadastroPneumoIA() {
     const [email, setEmail] = useState('');
     const [senha, setSenha] = useState('');
     const [confirmarSenha, setConfirmarSenha] = useState('');
-    const [termosAceitos, setTermosAceitos] = useState(false);
-    const [erro, setErro] = useState(null);
+    const [erro, setErro] = useState('');
     const [carregando, setCarregando] = useState(false);
-    const [mostrarModalSucesso, setMostrarModalSucesso] = useState(false);
+    const [sucesso, setSucesso] = useState(null);
+    const dialogo = useRef(null);
+    const mensagem = useRef(null);
+    useEffect(() => { if (erro) mensagem.current?.focus(); }, [erro]);
+    useEffect(() => { if (sucesso && !dialogo.current.open) dialogo.current.showModal(); }, [sucesso]);
 
-    // Função responsável por cadastrar uma nova conta no Supabase
-    async function realizarCadastro(evento) {
+    async function handleCadastro(evento) {
         evento.preventDefault();
-        setErro(null);
-
-        // Validação detalhada de cada campo
-        if (!nome || !email || !senha || !confirmarSenha) {
-            setErro("Preencha todos os campos obrigatórios.");
-            return;
-        }
-
-        if (senha !== confirmarSenha) {
-            setErro("As senhas não coincidem. Digite novamente.");
-            return;
-        }
-
-        if (!termosAceitos) {
-            setErro("Você precisa aceitar os Termos de Uso para prosseguir.");
-            return;
-        }
-
+        if (carregando) return;
+        setErro('');
+        if (!nome.trim()) { setErro('Informe seu nome completo.'); return; }
+        if (senha !== confirmarSenha) { setErro('As senhas não coincidem. Confira os dois campos.'); return; }
         setCarregando(true);
-
-        const { data: dadosResposta, error: erroSupabase } = await supabase.auth.signUp({
-            email: email,
-            password: senha,
-            options: {
-                data: {
-                    nome: nome
-                }
-            }
-        });
-
-        if (erroSupabase) {
-            setErro(erroSupabase.message);
-        } else {
-            setMostrarModalSucesso(true);
-        }
-
-        setCarregando(false);
+        try {
+            const { data, error } = await supabase.auth.signUp({ email: email.trim(), password: senha, options: { data: { nome: nome.trim() } } });
+            if (error) setErro(mensagemAutenticacao(error, 'cadastrar'));
+            else setSucesso({ confirmacao: !data?.session });
+        } catch (falha) { setErro(mensagemAutenticacao(falha, 'cadastrar')); }
+        finally { setCarregando(false); }
     }
+    function continuar() { navegar(sucesso?.confirmacao ? '/login' : '/dashboard'); }
 
-    // Texto descritivo do botão sem uso de operador ternário inline
-    let textoDoBotao = 'CADASTRAR';
-    if (carregando) {
-        textoDoBotao = 'CADASTRANDO...';
-    }
-
-    return (
-        <div className="tela-fundo">
-            {/* Modal exibido quando o cadastro é concluído com sucesso */}
-            {mostrarModalSucesso && (
-                <div className="modal-overlay">
-                    <div className="modal-conteudo">
-                        <div className="icone-sucesso">✔️</div>
-                        <h2>Cadastro Concluído!</h2>
-                        <p>Sua conta foi criada com sucesso. Você já pode acessar o sistema.</p>
-                        <button className="btn-ok-modal" onClick={function () { navegar('/login'); }}>
-                            OK
-                        </button>
-                    </div>
-                </div>
-            )}
-
-            <header className="cabecalho">
-                <img src={logoPneumoIA} alt="Logo PneumoIA" className="logo-img" />
-                <h1 className="titulo">Pneumo<span className="destaque-azul">IA</span></h1>
-            </header>
-
-            <main className="caixa-azul">
+    return <div className="tela-fundo">
+        <header className="cabecalho">
+            <img src={logo} alt="" className="logo-img" />
+            <h1 className="titulo">Pneumo<span className="destaque-azul">IA</span></h1>
+        </header>
+        <main className="caixa-azul">
+            <h2 className="titulo-autenticacao">Crie sua conta</h2>
+            <p className="descricao-autenticacao">Informe seus dados para acessar o PneumoIA.</p>
+            <form onSubmit={handleCadastro} aria-busy={carregando}>
                 <div className="grupo-input">
-                    <label>NOME COMPLETO:</label>
-                    <div className="input-com-icone">
-                        <input
-                            type="text"
-                            placeholder="Seu nome completo"
-                            value={nome}
-                            onChange={function (evento) { setNome(evento.target.value); }}
-                        />
-                    </div>
+                    <label htmlFor="cadastro-nome">Nome completo</label>
+                    <div className="input-com-icone"><input id="cadastro-nome" name="nome" type="text" required autoComplete="name"
+                        value={nome} onChange={e => setNome(e.target.value)} disabled={carregando} /></div>
                 </div>
-
                 <div className="grupo-input">
-                    <label>EMAIL:</label>
-                    <div className="input-com-icone">
-                        <input
-                            type="email"
-                            placeholder="seuemail@hospital.com"
-                            value={email}
-                            onChange={function (evento) { setEmail(evento.target.value); }}
-                        />
-                    </div>
+                    <label htmlFor="cadastro-email">Email</label>
+                    <div className="input-com-icone"><input id="cadastro-email" name="email" type="email" required autoComplete="email"
+                        placeholder="seuemail@hospital.com" value={email} onChange={e => setEmail(e.target.value)} disabled={carregando} /></div>
                 </div>
-
                 <div className="grupo-input">
-                    <label>SENHA:</label>
-                    <div className="input-com-icone">
-                        <input
-                            type="password"
-                            placeholder="••••••••"
-                            value={senha}
-                            onChange={function (evento) { setSenha(evento.target.value); }}
-                        />
-                    </div>
+                    <label htmlFor="cadastro-senha">Senha</label>
+                    <div className="input-com-icone"><input id="cadastro-senha" name="senha" type="password" required autoComplete="new-password"
+                        value={senha} onChange={e => setSenha(e.target.value)} disabled={carregando} /></div>
                 </div>
-
                 <div className="grupo-input">
-                    <label>CONFIRMAR SENHA:</label>
-                    <div className="input-com-icone">
-                        <input
-                            type="password"
-                            placeholder="••••••••"
-                            value={confirmarSenha}
-                            onChange={function (evento) { setConfirmarSenha(evento.target.value); }}
-                        />
-                    </div>
+                    <label htmlFor="cadastro-confirmacao">Confirmar senha</label>
+                    <div className="input-com-icone"><input id="cadastro-confirmacao" name="confirmarSenha" type="password" required autoComplete="new-password"
+                        value={confirmarSenha} onChange={e => setConfirmarSenha(e.target.value)} disabled={carregando} aria-invalid={Boolean(erro && senha !== confirmarSenha)} /></div>
                 </div>
-
-                {erro && <p style={{ color: '#ffb3b3', marginTop: '10px' }}>{erro}</p>}
-
-                <div className="rodape-form">
-                    <div className="checkboxes">
-                        <label>
-                            <input
-                                type="checkbox"
-                                checked={termosAceitos}
-                                onChange={function (evento) { setTermosAceitos(evento.target.checked); }}
-                            />{' '}
-                            Termos de Uso
-                        </label>
-                        <label>
-                            <input type="checkbox" /> Política de Privacidade
-                        </label>
-                    </div>
-                    <button className="btn-cadastrar" onClick={realizarCadastro} disabled={carregando}>
-                        {textoDoBotao}
-                    </button>
-                </div>
-            </main>
-
-            <div className="link-entrar">
-                Já tem uma conta? <Link to="/login">Entrar</Link>
-            </div>
-        </div>
-    );
+                {erro && <p ref={mensagem} className="erro-autenticacao" role="alert" tabIndex={-1}>{erro}</p>}
+                <button type="submit" className="btn-cadastrar" disabled={carregando}>{carregando ? 'Criando conta…' : 'Cadastrar'}</button>
+            </form>
+        </main>
+        <p className="link-entrar">Já tem uma conta? <Link to="/login">Entrar</Link></p>
+        {sucesso && <dialog ref={dialogo} className="modal-conteudo" aria-labelledby="cadastro-sucesso" aria-describedby="cadastro-confirmar"
+            onCancel={evento => { evento.preventDefault(); continuar(); }}>
+            <h2 id="cadastro-sucesso">Conta criada</h2>
+            <p id="cadastro-confirmar">{sucesso.confirmacao ? 'Confira seu email e use o link recebido para confirmar a conta. Depois, entre com seu email e senha.' : 'Sua conta está pronta. Você já pode acessar seus exames.'}</p>
+            <button type="button" className="btn-ok-modal" onClick={continuar} autoFocus>{sucesso.confirmacao ? 'Ir para o login' : 'Acessar o sistema'}</button>
+        </dialog>}
+    </div>;
 }

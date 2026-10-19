@@ -126,12 +126,13 @@ export function salvarAgendamentos(usuarioId, lista) {
         const chave = obterChaveAgendamentos(usuarioId);
         localStorage.setItem(chave, JSON.stringify(lista));
     } catch {
-        // segue se o armazenamento local nao estiver disponivel
+        throw new Error('Não foi possível atualizar a fila neste navegador. Confira o espaço disponível e tente novamente.');
     }
 }
 
 // remove o paciente da fila de agendamento e registra o motivo da desmarcacao
 export function desmarcarAgendamento(usuarioId, idAgendamento, motivo) {
+    if (!motivo?.trim()) throw new Error('Informe o motivo da desmarcação.');
     const listaAtual = carregarAgendamentos(usuarioId);
     const pacienteDesmarcado = listaAtual.find(function (item) {
         return item.id === idAgendamento;
@@ -141,21 +142,31 @@ export function desmarcarAgendamento(usuarioId, idAgendamento, motivo) {
         return item.id !== idAgendamento;
     });
 
-    salvarAgendamentos(usuarioId, novaLista);
-
     // salva no historico de cancelamentos com motivo e data
     if (pacienteDesmarcado) {
+        const chaveCanc = obterChaveCancelamentos(usuarioId);
+        let historicoAnterior;
         try {
-            const chaveCanc = obterChaveCancelamentos(usuarioId);
-            const cancelamentosAtuais = JSON.parse(localStorage.getItem(chaveCanc) || '[]');
+            historicoAnterior = localStorage.getItem(chaveCanc);
+            const cancelamentosAtuais = JSON.parse(historicoAnterior || '[]');
+            if (!Array.isArray(cancelamentosAtuais)) throw new Error('Histórico inválido.');
             cancelamentosAtuais.push({
                 paciente: pacienteDesmarcado,
-                motivo: motivo || 'Sem motivo especificado',
+                motivo: motivo.trim(),
                 dataCancelamento: new Date().toISOString()
             });
             localStorage.setItem(chaveCanc, JSON.stringify(cancelamentosAtuais));
         } catch {
-            // segue normalmente caso o armazenamento esteja cheio
+            throw new Error('Não foi possível registrar a desmarcação neste navegador. O paciente foi mantido na fila.');
+        }
+        try {
+            salvarAgendamentos(usuarioId, novaLista);
+        } catch (erro) {
+            try {
+                if (historicoAnterior === null) localStorage.removeItem(chaveCanc);
+                else localStorage.setItem(chaveCanc, historicoAnterior);
+            } catch { /* O navegador pode ter bloqueado o armazenamento. */ }
+            throw erro;
         }
     }
 
