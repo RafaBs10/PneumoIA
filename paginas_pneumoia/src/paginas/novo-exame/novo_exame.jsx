@@ -662,6 +662,10 @@ export default function NovoExame() {
                             </p>
                         )}
 
+                        <p className="aviso-lgpd-exame">
+                            Dados e imagem tratados exclusivamente para tutela da saúde (LGPD — Lei nº 13.709/2018, Art. 11).
+                        </p>
+
                         <div className="acoes-formulario">
                             <button
                                 className="botao-upload"
