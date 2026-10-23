@@ -16,6 +16,9 @@ import './style.css';
 export default function Configuracoes() {
     const navegar = useNavigate();
 
+    // controla qual aba esta selecionada no topo do cartao
+    const [abaAtiva, setAbaAtiva] = useState('profissional');
+
     const [usuarioId, setUsuarioId] = useState('');
     const [emailConta, setEmailConta] = useState('');
     const [nomeProfissional, setNomeProfissional] = useState('');
@@ -30,7 +33,7 @@ export default function Configuracoes() {
     const [confirmarNovaSenha, setConfirmarNovaSenha] = useState('');
 
     const [totalAnalisados, setTotalAnalisados] = useState(0);
-    const [dataUltimoExame, setDataUltimoExame] = useState('Nenhum exame ainda');
+    const [dataUltimoExame, setDataUltimoExame] = useState('Nenhum exame registrado');
 
     const [carregando, setCarregando] = useState(true);
     const [erroCarregamento, setErroCarregamento] = useState('');
@@ -39,7 +42,7 @@ export default function Configuracoes() {
     const [mensagemSucesso, setMensagemSucesso] = useState('');
     const [mensagemErro, setMensagemErro] = useState('');
 
-    // pega os dados do usuario logado no supabase e as configuracoes salvas no navegador
+    // carrega os dados do usuario logado e as preferencias salvas
     const carregarConfiguracoes = useCallback(async function () {
         setCarregando(true);
         setErroCarregamento('');
@@ -61,7 +64,6 @@ export default function Configuracoes() {
             setUsuarioId(usuarioLogado.id);
             setEmailConta(usuarioLogado.email || '');
 
-            // puxa o que ja estava salvo nas preferencias locais do profissional
             const preferenciasSalvas = lerPreferenciasLocais(usuarioLogado.id, 'medico') || {};
 
             let nomeInicial = '';
@@ -87,7 +89,6 @@ export default function Configuracoes() {
             setSetorPadrao(preferenciasSalvas.setor || '');
             setObservacaoPadrao(preferenciasSalvas.observacaoPadrao || '');
 
-            // busca quantos exames essa conta ja fez pra mostrar nos cards de cima
             const { data: examesEncontrados, error: erroConsulta } = await comPrazo(
                 supabase
                     .from('exames')
@@ -120,7 +121,20 @@ export default function Configuracoes() {
         carregarConfiguracoes();
     }, [carregarConfiguracoes]);
 
-    // salva os dados profissionais pra ja preencher automatico nos proximos laudos em PDF
+    function trocarAba(nomeAba) {
+        setAbaAtiva(nomeAba);
+        setMensagemErro('');
+        setMensagemSucesso('');
+    }
+
+    function obterClasseAba(nomeAba) {
+        if (abaAtiva === nomeAba) {
+            return 'item-aba-config item-aba-config-ativa';
+        }
+        return 'item-aba-config';
+    }
+
+    // salva os dados profissionais e padroes de laudo
     async function salvarDadosProfissionais(evento) {
         evento.preventDefault();
         setMensagemErro('');
@@ -144,7 +158,6 @@ export default function Configuracoes() {
                 throw new Error('Não foi possível atualizar as configurações. Confira sua conexão e tente novamente.');
             }
 
-            // salva no navegador pra puxar rapido na tela de resultado e no PDF
             salvarPreferenciasLocais(usuarioId, 'medico', {
                 medicoNome: nomeProfissional.trim(),
                 cargo: cargoProfissional,
@@ -154,7 +167,7 @@ export default function Configuracoes() {
                 observacaoPadrao: observacaoPadrao.trim()
             });
 
-            setMensagemSucesso('Configurações salvas! Seus dados já serão preenchidos automaticamente nos próximos relatórios.');
+            setMensagemSucesso('Configurações salvas com sucesso.');
         } catch (falha) {
             if (falha && falha.message) {
                 setMensagemErro(falha.message);
@@ -166,7 +179,7 @@ export default function Configuracoes() {
         }
     }
 
-    // confere a senha antiga primeiro e so depois troca pela senha nova no supabase
+    // valida a senha atual e grava a nova senha no supabase
     async function atualizarSenhaDaConta(evento) {
         evento.preventDefault();
         setMensagemErro('');
@@ -195,7 +208,6 @@ export default function Configuracoes() {
         setSalvandoSenha(true);
 
         try {
-            // confere se a senha atual digitada esta certa antes de deixar trocar
             const { error: erroSenhaAtual } = await supabase.auth.signInWithPassword({
                 email: emailConta,
                 password: senhaAtual
@@ -216,7 +228,7 @@ export default function Configuracoes() {
             setSenhaAtual('');
             setNovaSenha('');
             setConfirmarNovaSenha('');
-            setMensagemSucesso('Senha alterada com sucesso!');
+            setMensagemSucesso('Senha alterada com sucesso.');
         } catch (falha) {
             if (falha && falha.message) {
                 setMensagemErro(falha.message);
@@ -228,7 +240,7 @@ export default function Configuracoes() {
         }
     }
 
-    // limpa dados temporarios e rascunhos salvos neste computador compartilhado (conformidade LGPD)
+    // limpa rascunhos e preferencias locais da maquina
     async function limparDadosLocaisDoNavegador() {
         const confirmou = window.confirm(
             'Deseja limpar os rascunhos de exames e preferências salvos localmente neste navegador? Seus exames já salvos no banco de dados continuarão seguros.'
@@ -261,19 +273,17 @@ export default function Configuracoes() {
             setInstituicaoPadrao('');
             setSetorPadrao('');
             setObservacaoPadrao('');
-            setMensagemSucesso('Dados e rascunhos locais deste navegador foram removidos com segurança.');
+            setMensagemSucesso('Dados e rascunhos locais deste navegador foram removidos.');
         } catch {
             setMensagemErro('Não foi possível limpar todos os dados locais deste navegador.');
         }
     }
 
-    // sai da conta e volta pro login
     async function fazerLogout() {
         await supabase.auth.signOut();
         navegar('/login');
     }
 
-    // monta o prefixo (Dr(a) ou Enf(a)) de acordo com a funcao escolhida
     let prefixoTitulo = 'Dr(a).';
     if (cargoProfissional === 'Enfermeiro(a)') {
         prefixoTitulo = 'Enf(a).';
@@ -283,12 +293,12 @@ export default function Configuracoes() {
         prefixoTitulo = 'Acad.';
     }
 
-    let textoBotaoSalvar = 'Salvar Configurações';
+    let textoBotaoSalvar = 'Salvar configurações';
     if (salvandoDados) {
         textoBotaoSalvar = 'Salvando...';
     }
 
-    let textoBotaoSenha = 'Atualizar Senha';
+    let textoBotaoSenha = 'Atualizar senha';
     if (salvandoSenha) {
         textoBotaoSenha = 'Atualizando...';
     }
@@ -303,7 +313,7 @@ export default function Configuracoes() {
                         <span className="icone-pulmao">
                             <img src={logoPneumoIA} alt="Logo PneumoIA" className="logo-img-lateral" />
                         </span>
-                        Configurações do Sistema
+                        Configurações
                     </h1>
                     <div className="area-usuario-header">
                         <span className="usuario-logado">{prefixoTitulo} {nomeProfissional || 'Carregando...'}</span>
@@ -313,32 +323,11 @@ export default function Configuracoes() {
                     </div>
                 </header>
 
-                {/* cards de resumo da conta igual no dashboard */}
-                <section className="cartoes-resumo" style={{ marginTop: '20px' }}>
-                    <div className="cartao">
-                        <span className="cartao-icone">⚙️</span>
-                        <div className="cartao-texto">
-                            <span className="cartao-label">Função Configurada</span>
-                            <span className="cartao-numero" style={{ fontSize: '20px' }}>{cargoProfissional}</span>
-                        </div>
-                    </div>
-
-                    <div className="cartao">
-                        <span className="cartao-icone">🫁</span>
-                        <div className="cartao-texto">
-                            <span className="cartao-label">Exames Analisados por Você</span>
-                            <span className="cartao-numero">{totalAnalisados}</span>
-                        </div>
-                    </div>
-
-                    <div className="cartao">
-                        <span className="cartao-icone">🕒</span>
-                        <div className="cartao-texto">
-                            <span className="cartao-label">Último Atendimento</span>
-                            <span className="cartao-numero" style={{ fontSize: '16px' }}>{dataUltimoExame}</span>
-                        </div>
-                    </div>
-                </section>
+                <div className="topo-config">
+                    <p className="subtitulo-config">
+                        Gerencie sua identificação profissional, os padrões dos relatórios em PDF e a segurança da sua conta.
+                    </p>
+                </div>
 
                 {mensagemSucesso && (
                     <div className="alerta-perfil-sucesso" role="status">
@@ -362,23 +351,58 @@ export default function Configuracoes() {
                 )}
 
                 {carregando && (
-                    <div className="cartao-perfil">
-                        <p style={{ color: '#6b7280' }}>Carregando configurações do sistema...</p>
+                    <div className="cartao-config">
+                        <p className="config-carregando">Carregando configurações...</p>
                     </div>
                 )}
 
                 {!carregando && !erroCarregamento && (
-                    <div className="grade-perfil">
-                        {/* coluna da esquerda: configuracoes do profissional/PDF e privacidade LGPD */}
-                        <div className="coluna-lateral-perfil">
-                            <form className="cartao-perfil" onSubmit={salvarDadosProfissionais}>
-                                <h2 className="titulo-cartao-perfil">Identificação Profissional e Padrões do PDF</h2>
-                                <p className="subtitulo-cartao-perfil">
-                                    Configure seus dados para preenchimento automático dos laudos em PDF emitidos no sistema.
-                                </p>
+                    <div className="cartao-config">
+                        {/* barra de abas simples integrada no topo do cartao */}
+                        <div className="barra-abas-config" role="tablist">
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={abaAtiva === 'profissional'}
+                                className={obterClasseAba('profissional')}
+                                onClick={function () { trocarAba('profissional'); }}
+                            >
+                                Dados profissionais
+                            </button>
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={abaAtiva === 'laudos'}
+                                className={obterClasseAba('laudos')}
+                                onClick={function () { trocarAba('laudos'); }}
+                            >
+                                Laudos em PDF
+                            </button>
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={abaAtiva === 'senha'}
+                                className={obterClasseAba('senha')}
+                                onClick={function () { trocarAba('senha'); }}
+                            >
+                                Alterar senha
+                            </button>
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={abaAtiva === 'conta'}
+                                className={obterClasseAba('conta')}
+                                onClick={function () { trocarAba('conta'); }}
+                            >
+                                Conta e navegador
+                            </button>
+                        </div>
 
+                        {/* ABA 1: DADOS PROFISSIONAIS */}
+                        {abaAtiva === 'profissional' && (
+                            <form className="corpo-aba-config" onSubmit={salvarDadosProfissionais}>
                                 <div className="campo-perfil">
-                                    <label htmlFor="perfil-nome">Nome completo do profissional</label>
+                                    <label htmlFor="perfil-nome">Nome completo</label>
                                     <input
                                         id="perfil-nome"
                                         type="text"
@@ -413,11 +437,22 @@ export default function Configuracoes() {
                                             value={registroProfissional}
                                             maxLength={40}
                                             onChange={function (evento) { setRegistroProfissional(evento.target.value); }}
-                                            placeholder="Ex.: CRM 123456 / MG ou COREN 654321"
+                                            placeholder="Ex: CRM 123456"
                                         />
                                     </div>
                                 </div>
 
+                                <div className="acoes-secao-config">
+                                    <button type="submit" className="botao-salvar-perfil" disabled={salvandoDados}>
+                                        {textoBotaoSalvar}
+                                    </button>
+                                </div>
+                            </form>
+                        )}
+
+                        {/* ABA 2: LAUDOS EM PDF */}
+                        {abaAtiva === 'laudos' && (
+                            <form className="corpo-aba-config" onSubmit={salvarDadosProfissionais}>
                                 <div className="linha-dupla-perfil">
                                     <div className="campo-perfil">
                                         <label htmlFor="perfil-instituicao">Unidade de Saúde / Hospital</label>
@@ -427,7 +462,7 @@ export default function Configuracoes() {
                                             value={instituicaoPadrao}
                                             maxLength={120}
                                             onChange={function (evento) { setInstituicaoPadrao(evento.target.value); }}
-                                            placeholder="Nome da unidade de saúde ou hospital"
+                                            placeholder="Ex: UPA Contagem / Hospital Municipal"
                                         />
                                     </div>
 
@@ -439,7 +474,7 @@ export default function Configuracoes() {
                                             value={setorPadrao}
                                             maxLength={80}
                                             onChange={function (evento) { setSetorPadrao(evento.target.value); }}
-                                            placeholder="Ex.: Triagem / Pronto Atendimento"
+                                            placeholder="Ex: Triagem / Radiologia"
                                         />
                                     </div>
                                 </div>
@@ -452,90 +487,108 @@ export default function Configuracoes() {
                                         value={observacaoPadrao}
                                         maxLength={1000}
                                         onChange={function (evento) { setObservacaoPadrao(evento.target.value); }}
-                                        placeholder="Se quiser que um texto padrão já venha escrito nas observações do PDF, digite aqui."
+                                        placeholder="Texto padrão para iniciar o campo de observações dos relatórios em PDF."
                                     />
                                 </div>
 
-                                <button
-                                    type="submit"
-                                    className="botao-salvar-perfil"
-                                    disabled={salvandoDados}
-                                >
-                                    {textoBotaoSalvar}
-                                </button>
+                                <div className="acoes-secao-config">
+                                    <button type="submit" className="botao-salvar-perfil" disabled={salvandoDados}>
+                                        {textoBotaoSalvar}
+                                    </button>
+                                </div>
                             </form>
-                        </div>
+                        )}
 
-                        {/* coluna da direita: conta e seguranca de senha */}
-                        <div className="coluna-lateral-perfil">
-                            <div className="cartao-perfil">
-                                <h2 className="titulo-cartao-perfil">Conta Conectada</h2>
-                                <div className="campo-perfil">
-                                    <label htmlFor="perfil-email">E-mail de acesso</label>
-                                    <input
-                                        id="perfil-email"
-                                        type="email"
-                                        value={emailConta}
-                                        disabled
-                                    />
+                        {/* ABA 3: ALTERAR SENHA */}
+                        {abaAtiva === 'senha' && (
+                            <form className="corpo-aba-config" onSubmit={atualizarSenhaDaConta}>
+                                <div className="linha-tripla-perfil">
+                                    <div className="campo-perfil">
+                                        <label htmlFor="perfil-senha-atual">Senha atual</label>
+                                        <input
+                                            id="perfil-senha-atual"
+                                            type="password"
+                                            value={senhaAtual}
+                                            onChange={function (evento) { setSenhaAtual(evento.target.value); }}
+                                            placeholder="Digite sua senha atual"
+                                        />
+                                    </div>
+
+                                    <div className="campo-perfil">
+                                        <label htmlFor="perfil-nova-senha">Nova senha</label>
+                                        <input
+                                            id="perfil-nova-senha"
+                                            type="password"
+                                            value={novaSenha}
+                                            onChange={function (evento) { setNovaSenha(evento.target.value); }}
+                                            placeholder="Mínimo de 6 caracteres"
+                                        />
+                                    </div>
+
+                                    <div className="campo-perfil">
+                                        <label htmlFor="perfil-confirmar-senha">Confirmar nova senha</label>
+                                        <input
+                                            id="perfil-confirmar-senha"
+                                            type="password"
+                                            value={confirmarNovaSenha}
+                                            onChange={function (evento) { setConfirmarNovaSenha(evento.target.value); }}
+                                            placeholder="Repita a nova senha"
+                                        />
+                                    </div>
                                 </div>
-                                <button
-                                    type="button"
-                                    className="botao-limpar-local"
-                                    onClick={limparDadosLocaisDoNavegador}
-                                >
-                                    Limpar dados locais deste navegador
-                                </button>
+
+                                <div className="acoes-secao-config">
+                                    <button type="submit" className="botao-salvar-perfil" disabled={salvandoSenha}>
+                                        {textoBotaoSenha}
+                                    </button>
+                                </div>
+                            </form>
+                        )}
+
+                        {/* ABA 4: CONTA E NAVEGADOR */}
+                        {abaAtiva === 'conta' && (
+                            <div className="corpo-aba-config">
+                                <div className="linha-tripla-perfil">
+                                    <div className="campo-perfil">
+                                        <label htmlFor="perfil-email">E-mail de acesso</label>
+                                        <input
+                                            id="perfil-email"
+                                            type="email"
+                                            value={emailConta}
+                                            disabled
+                                        />
+                                    </div>
+
+                                    <div className="campo-perfil">
+                                        <label>Exames analisados</label>
+                                        <input
+                                            type="text"
+                                            value={String(totalAnalisados)}
+                                            disabled
+                                        />
+                                    </div>
+
+                                    <div className="campo-perfil">
+                                        <label>Último atendimento</label>
+                                        <input
+                                            type="text"
+                                            value={dataUltimoExame}
+                                            disabled
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="acoes-secao-config">
+                                    <button
+                                        type="button"
+                                        className="botao-limpar-local"
+                                        onClick={limparDadosLocaisDoNavegador}
+                                    >
+                                        Limpar dados locais deste navegador
+                                    </button>
+                                </div>
                             </div>
-
-                            <form className="cartao-perfil" onSubmit={atualizarSenhaDaConta}>
-                                <h2 className="titulo-cartao-perfil">Segurança e Alteração de Senha</h2>
-                                <p className="subtitulo-cartao-perfil">
-                                    Confirme sua senha atual para definir uma nova senha de acesso.
-                                </p>
-
-                                <div className="campo-perfil">
-                                    <label htmlFor="perfil-senha-atual">Senha atual</label>
-                                    <input
-                                        id="perfil-senha-atual"
-                                        type="password"
-                                        value={senhaAtual}
-                                        onChange={function (evento) { setSenhaAtual(evento.target.value); }}
-                                        placeholder="Digite sua senha atual"
-                                    />
-                                </div>
-
-                                <div className="campo-perfil">
-                                    <label htmlFor="perfil-nova-senha">Nova senha</label>
-                                    <input
-                                        id="perfil-nova-senha"
-                                        type="password"
-                                        value={novaSenha}
-                                        onChange={function (evento) { setNovaSenha(evento.target.value); }}
-                                        placeholder="Mínimo de 6 caracteres"
-                                    />
-                                </div>
-
-                                <div className="campo-perfil">
-                                    <label htmlFor="perfil-confirmar-senha">Confirmar nova senha</label>
-                                    <input
-                                        id="perfil-confirmar-senha"
-                                        type="password"
-                                        value={confirmarNovaSenha}
-                                        onChange={function (evento) { setConfirmarNovaSenha(evento.target.value); }}
-                                        placeholder="Repita a nova senha"
-                                    />
-                                </div>
-
-                                <button
-                                    type="submit"
-                                    className="botao-salvar-perfil botao-secundario-perfil"
-                                    disabled={salvandoSenha}
-                                >
-                                    {textoBotaoSenha}
-                                </button>
-                            </form>
-                        </div>
+                        )}
                     </div>
                 )}
             </main>
