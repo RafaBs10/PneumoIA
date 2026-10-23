@@ -9,6 +9,13 @@
 /*barra do menu lateral     */
 .barra-lateral {
     width: 230px;
+    height: 100vh;
+    min-height: 100vh;
+    max-height: 100vh;
+    position: sticky;
+    top: 0;
+    align-self: flex-start;
+    overflow-y: auto;
     flex-shrink: 0;
     background: linear-gradient(to bottom, #4f8dfd, #2f6fe0);
     color: #fff;

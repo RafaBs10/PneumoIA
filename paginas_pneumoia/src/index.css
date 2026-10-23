@@ -25,7 +25,13 @@ body {
 .barra-lateral {
   width: 240px;
   min-width: 240px;
-  min-height: 100vh;
+  height: 100vh !important;
+  min-height: 100vh !important;
+  max-height: 100vh !important;
+  position: sticky !important;
+  top: 0 !important;
+  align-self: flex-start !important;
+  overflow-y: auto !important;
   background: linear-gradient(to bottom, #4f8dfd, #2f6fe0) !important;
   color: #fff;
   padding: 25px 18px;
@@ -95,6 +101,26 @@ body {
   width: 20px;
   text-align: center;
   font-size: 16px;
+}
+
+/* Bloco de Configuracoes e Central de Ajuda na parte de baixo da barra lateral */
+.menu-lateral-inferior {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.selo-lgpd-lateral {
+  font-size: 11px;
+  color: #dbe9ff;
+  text-align: center;
+  padding: 6px 8px;
+  background: rgba(15, 23, 42, 0.16);
+  border-radius: 6px;
+  line-height: 1.3;
 }
 
 /* Conteudo Principal */
@@ -225,4 +251,4 @@ body {
 .btn-excluir-exame:disabled {
   opacity: 0.6;
   cursor: not-allowed;
-}
+}

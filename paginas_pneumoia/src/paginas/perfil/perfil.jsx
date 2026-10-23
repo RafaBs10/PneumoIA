@@ -1,18 +1,19 @@
 import { comPrazo } from '../../lib/feedback';
 import BarraLateral from '../../componentes/BarraLateral';
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import {
     lerPreferenciasLocais,
-    salvarPreferenciasLocais
+    salvarPreferenciasLocais,
+    limparRascunhoNovo
 } from '../../lib/rascunhos';
 import { removerExamesExcluidosDaLista } from '../../lib/exames';
 import logoPneumoIA from '../../assets/PneumoIA.png';
 import '../dashboard/style.css';
 import './style.css';
 
-export default function Perfil() {
+export default function Configuracoes() {
     const navegar = useNavigate();
 
     const [usuarioId, setUsuarioId] = useState('');
@@ -38,13 +39,18 @@ export default function Perfil() {
     const [mensagemSucesso, setMensagemSucesso] = useState('');
     const [mensagemErro, setMensagemErro] = useState('');
 
-    // pega os dados do usuario logado no supabase e o que ja tiver salvo no navegador
-    const carregarDadosDoPerfil = useCallback(async function () {
+    // pega os dados do usuario logado no supabase e as configuracoes salvas no navegador
+    const carregarConfiguracoes = useCallback(async function () {
         setCarregando(true);
         setErroCarregamento('');
         try {
-            const { data: respostaAuth, error: erroAuth } = await comPrazo(supabase.auth.getUser(), 'Não foi possível verificar sua conta.');
-            if (erroAuth) throw erroAuth;
+            const { data: respostaAuth, error: erroAuth } = await comPrazo(
+                supabase.auth.getUser(),
+                'Não foi possível verificar sua conta.'
+            );
+            if (erroAuth) {
+                throw erroAuth;
+            }
             const usuarioLogado = respostaAuth?.user;
 
             if (!usuarioLogado) {
@@ -55,7 +61,7 @@ export default function Perfil() {
             setUsuarioId(usuarioLogado.id);
             setEmailConta(usuarioLogado.email || '');
 
-            // puxa o que ja estava salvo nas preferencias locais do medico/enfermeiro
+            // puxa o que ja estava salvo nas preferencias locais do profissional
             const preferenciasSalvas = lerPreferenciasLocais(usuarioLogado.id, 'medico') || {};
 
             let nomeInicial = '';
@@ -82,12 +88,17 @@ export default function Perfil() {
             setObservacaoPadrao(preferenciasSalvas.observacaoPadrao || '');
 
             // busca quantos exames essa conta ja fez pra mostrar nos cards de cima
-            const { data: examesEncontrados, error: erroConsulta } = await comPrazo(supabase
-                .from('exames')
-                .select('id, data_exame')
-                .eq('medico_id', usuarioLogado.id)
-                .order('data_exame', { ascending: false }), 'A consulta dos exames demorou mais que o esperado.');
-            if (erroConsulta) throw erroConsulta;
+            const { data: examesEncontrados, error: erroConsulta } = await comPrazo(
+                supabase
+                    .from('exames')
+                    .select('id, data_exame')
+                    .eq('medico_id', usuarioLogado.id)
+                    .order('data_exame', { ascending: false }),
+                'A consulta dos exames demorou mais que o esperado.'
+            );
+            if (erroConsulta) {
+                throw erroConsulta;
+            }
 
             if (examesEncontrados) {
                 const examesAtivos = removerExamesExcluidosDaLista(usuarioLogado.id, examesEncontrados);
@@ -98,16 +109,16 @@ export default function Perfil() {
                     setDataUltimoExame(dataFormatada);
                 }
             }
-
-
         } catch {
-            setErroCarregamento('Não foi possível carregar os dados. Confira sua conexão e tente novamente.');
+            setErroCarregamento('Não foi possível carregar as configurações. Confira sua conexão e tente novamente.');
         } finally {
             setCarregando(false);
         }
     }, [navegar]);
 
-    useEffect(() => { carregarDadosDoPerfil(); }, [carregarDadosDoPerfil]);
+    useEffect(function () {
+        carregarConfiguracoes();
+    }, [carregarConfiguracoes]);
 
     // salva os dados profissionais pra ja preencher automatico nos proximos laudos em PDF
     async function salvarDadosProfissionais(evento) {
@@ -123,10 +134,16 @@ export default function Perfil() {
         setSalvandoDados(true);
 
         try {
-            const { error: erroAtualizacao } = await comPrazo(supabase.auth.updateUser({
-                data: { nome: nomeProfissional.trim(), cargo: cargoProfissional }
-            }), 'A atualização da conta demorou mais que o esperado.');
-            if (erroAtualizacao) throw new Error('Não foi possível atualizar o perfil. Confira sua conexão e tente novamente.');
+            const { error: erroAtualizacao } = await comPrazo(
+                supabase.auth.updateUser({
+                    data: { nome: nomeProfissional.trim(), cargo: cargoProfissional }
+                }),
+                'A atualização da conta demorou mais que o esperado.'
+            );
+            if (erroAtualizacao) {
+                throw new Error('Não foi possível atualizar as configurações. Confira sua conexão e tente novamente.');
+            }
+
             // salva no navegador pra puxar rapido na tela de resultado e no PDF
             salvarPreferenciasLocais(usuarioId, 'medico', {
                 medicoNome: nomeProfissional.trim(),
@@ -137,13 +154,12 @@ export default function Perfil() {
                 observacaoPadrao: observacaoPadrao.trim()
             });
 
-
-            setMensagemSucesso('Dados do perfil salvos! Eles já serão usados automaticamente nos próximos relatórios.');
+            setMensagemSucesso('Configurações salvas! Seus dados já serão preenchidos automaticamente nos próximos relatórios.');
         } catch (falha) {
             if (falha && falha.message) {
                 setMensagemErro(falha.message);
             } else {
-                setMensagemErro('Não foi possível salvar os dados do perfil.');
+                setMensagemErro('Não foi possível salvar as configurações.');
             }
         } finally {
             setSalvandoDados(false);
@@ -212,6 +228,45 @@ export default function Perfil() {
         }
     }
 
+    // limpa dados temporarios e rascunhos salvos neste computador compartilhado (conformidade LGPD)
+    async function limparDadosLocaisDoNavegador() {
+        const confirmou = window.confirm(
+            'Deseja limpar os rascunhos de exames e preferências salvos localmente neste navegador? Seus exames já salvos no banco de dados continuarão seguros.'
+        );
+        if (!confirmou) {
+            return;
+        }
+
+        setMensagemErro('');
+        setMensagemSucesso('');
+
+        try {
+            if (usuarioId) {
+                await limparRascunhoNovo(usuarioId);
+            }
+
+            const chavesParaRemover = [];
+            for (let i = 0; i < window.localStorage.length; i++) {
+                const chave = window.localStorage.key(i);
+                if (chave && chave.startsWith('pneumoia:')) {
+                    chavesParaRemover.push(chave);
+                }
+            }
+
+            for (let j = 0; j < chavesParaRemover.length; j++) {
+                window.localStorage.removeItem(chavesParaRemover[j]);
+            }
+
+            setRegistroProfissional('');
+            setInstituicaoPadrao('');
+            setSetorPadrao('');
+            setObservacaoPadrao('');
+            setMensagemSucesso('Dados e rascunhos locais deste navegador foram removidos com segurança.');
+        } catch {
+            setMensagemErro('Não foi possível limpar todos os dados locais deste navegador.');
+        }
+    }
+
     // sai da conta e volta pro login
     async function fazerLogout() {
         await supabase.auth.signOut();
@@ -228,7 +283,7 @@ export default function Perfil() {
         prefixoTitulo = 'Acad.';
     }
 
-    let textoBotaoSalvar = 'Salvar Dados do Perfil';
+    let textoBotaoSalvar = 'Salvar Configurações';
     if (salvandoDados) {
         textoBotaoSalvar = 'Salvando...';
     }
@@ -248,7 +303,7 @@ export default function Perfil() {
                         <span className="icone-pulmao">
                             <img src={logoPneumoIA} alt="Logo PneumoIA" className="logo-img-lateral" />
                         </span>
-                        Meu Perfil Profissional
+                        Configurações do Sistema
                     </h1>
                     <div className="area-usuario-header">
                         <span className="usuario-logado">{prefixoTitulo} {nomeProfissional || 'Carregando...'}</span>
@@ -261,9 +316,9 @@ export default function Perfil() {
                 {/* cards de resumo da conta igual no dashboard */}
                 <section className="cartoes-resumo" style={{ marginTop: '20px' }}>
                     <div className="cartao">
-                        <span className="cartao-icone">👤</span>
+                        <span className="cartao-icone">⚙️</span>
                         <div className="cartao-texto">
-                            <span className="cartao-label">Função no Sistema</span>
+                            <span className="cartao-label">Função Configurada</span>
                             <span className="cartao-numero" style={{ fontSize: '20px' }}>{cargoProfissional}</span>
                         </div>
                     </div>
@@ -297,119 +352,157 @@ export default function Perfil() {
                     </div>
                 )}
 
-                {erroCarregamento && <section className="estado-dados">
-                    <p role="alert">{erroCarregamento}</p>
-                    <button type="button" className="btn-ver-laudo" onClick={carregarDadosDoPerfil}>Tentar novamente</button>
-                </section>}
+                {erroCarregamento && (
+                    <section className="estado-dados">
+                        <p role="alert">{erroCarregamento}</p>
+                        <button type="button" className="btn-ver-laudo" onClick={carregarConfiguracoes}>
+                            Tentar novamente
+                        </button>
+                    </section>
+                )}
+
                 {carregando && (
                     <div className="cartao-perfil">
-                        <p style={{ color: '#6b7280' }}>Carregando informações do seu perfil...</p>
+                        <p style={{ color: '#6b7280' }}>Carregando configurações do sistema...</p>
                     </div>
                 )}
 
                 {!carregando && !erroCarregamento && (
                     <div className="grade-perfil">
-                        {/* coluna da esquerda: dados profissionais e do laudo */}
-                        <form className="cartao-perfil" onSubmit={salvarDadosProfissionais}>
-                            <h2 className="titulo-cartao-perfil">Dados do Profissional e Laudo PDF</h2>
-                            <p className="subtitulo-cartao-perfil">
-                                Essas informações preenchem seus PDFs. Registro, unidade, setor e observação padrão ficam salvos neste navegador.
-                            </p>
-
-                            <div className="campo-perfil">
-                                <label htmlFor="perfil-nome">Nome completo</label>
-                                <input
-                                    id="perfil-nome"
-                                    type="text"
-                                    value={nomeProfissional}
-                                    maxLength={120}
-                                    onChange={function (evento) { setNomeProfissional(evento.target.value); }}
-                                    placeholder="Digite seu nome completo"
-                                    required
-                                />
-                            </div>
-
-                            <div className="linha-dupla-perfil">
-                                <div className="campo-perfil">
-                                    <label htmlFor="perfil-cargo">Cargo / Atuação</label>
-                                    <select
-                                        id="perfil-cargo"
-                                        value={cargoProfissional}
-                                        onChange={function (evento) { setCargoProfissional(evento.target.value); }}
-                                    >
-                                        <option value="Médico(a)">Médico(a)</option>
-                                        <option value="Enfermeiro(a)">Enfermeiro(a)</option>
-                                        <option value="Técnico(a) em Enfermagem / Radiologia">Técnico(a) em Enfermagem / Radiologia</option>
-                                        <option value="Estudante / Residente">Estudante / Residente</option>
-                                    </select>
-                                </div>
+                        {/* coluna da esquerda: configuracoes do profissional/PDF e privacidade LGPD */}
+                        <div className="coluna-lateral-perfil">
+                            <form className="cartao-perfil" onSubmit={salvarDadosProfissionais}>
+                                <h2 className="titulo-cartao-perfil">Identificação Profissional e Padrões do PDF</h2>
+                                <p className="subtitulo-cartao-perfil">
+                                    Configure seus dados para preenchimento automático dos laudos em PDF emitidos no sistema.
+                                </p>
 
                                 <div className="campo-perfil">
-                                    <label htmlFor="perfil-registro">Registro (CRM / COREN / Matrícula)</label>
+                                    <label htmlFor="perfil-nome">Nome completo do profissional</label>
                                     <input
-                                        id="perfil-registro"
+                                        id="perfil-nome"
                                         type="text"
-                                        value={registroProfissional}
-                                        maxLength={40}
-                                        onChange={function (evento) { setRegistroProfissional(evento.target.value); }}
-                                        placeholder="CRM ou registro profissional"
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="linha-dupla-perfil">
-                                <div className="campo-perfil">
-                                    <label htmlFor="perfil-instituicao">Unidade de Saúde / Hospital</label>
-                                    <input
-                                        id="perfil-instituicao"
-                                        type="text"
-                                        value={instituicaoPadrao}
+                                        value={nomeProfissional}
                                         maxLength={120}
-                                        onChange={function (evento) { setInstituicaoPadrao(evento.target.value); }}
-                                        placeholder="Nome da unidade de saúde ou hospital"
+                                        onChange={function (evento) { setNomeProfissional(evento.target.value); }}
+                                        placeholder="Digite seu nome completo"
+                                        required
                                     />
+                                </div>
+
+                                <div className="linha-dupla-perfil">
+                                    <div className="campo-perfil">
+                                        <label htmlFor="perfil-cargo">Cargo / Atuação</label>
+                                        <select
+                                            id="perfil-cargo"
+                                            value={cargoProfissional}
+                                            onChange={function (evento) { setCargoProfissional(evento.target.value); }}
+                                        >
+                                            <option value="Médico(a)">Médico(a)</option>
+                                            <option value="Enfermeiro(a)">Enfermeiro(a)</option>
+                                            <option value="Técnico(a) em Enfermagem / Radiologia">Técnico(a) em Enfermagem / Radiologia</option>
+                                            <option value="Estudante / Residente">Estudante / Residente</option>
+                                        </select>
+                                    </div>
+
+                                    <div className="campo-perfil">
+                                        <label htmlFor="perfil-registro">Registro (CRM / COREN / Matrícula)</label>
+                                        <input
+                                            id="perfil-registro"
+                                            type="text"
+                                            value={registroProfissional}
+                                            maxLength={40}
+                                            onChange={function (evento) { setRegistroProfissional(evento.target.value); }}
+                                            placeholder="Ex.: CRM 123456 / MG ou COREN 654321"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="linha-dupla-perfil">
+                                    <div className="campo-perfil">
+                                        <label htmlFor="perfil-instituicao">Unidade de Saúde / Hospital</label>
+                                        <input
+                                            id="perfil-instituicao"
+                                            type="text"
+                                            value={instituicaoPadrao}
+                                            maxLength={120}
+                                            onChange={function (evento) { setInstituicaoPadrao(evento.target.value); }}
+                                            placeholder="Nome da unidade de saúde ou hospital"
+                                        />
+                                    </div>
+
+                                    <div className="campo-perfil">
+                                        <label htmlFor="perfil-setor">Setor / Cidade (opcional)</label>
+                                        <input
+                                            id="perfil-setor"
+                                            type="text"
+                                            value={setorPadrao}
+                                            maxLength={80}
+                                            onChange={function (evento) { setSetorPadrao(evento.target.value); }}
+                                            placeholder="Ex.: Triagem / Pronto Atendimento"
+                                        />
+                                    </div>
                                 </div>
 
                                 <div className="campo-perfil">
-                                    <label htmlFor="perfil-setor">Setor / Cidade (opcional)</label>
-                                    <input
-                                        id="perfil-setor"
-                                        type="text"
-                                        value={setorPadrao}
-                                        maxLength={80}
-                                        onChange={function (evento) { setSetorPadrao(evento.target.value); }}
-                                        placeholder="Setor ou cidade"
+                                    <label htmlFor="perfil-observacao">Observação padrão para novos laudos (opcional)</label>
+                                    <textarea
+                                        id="perfil-observacao"
+                                        rows={3}
+                                        value={observacaoPadrao}
+                                        maxLength={1000}
+                                        onChange={function (evento) { setObservacaoPadrao(evento.target.value); }}
+                                        placeholder="Se quiser que um texto padrão já venha escrito nas observações do PDF, digite aqui."
                                     />
                                 </div>
+
+                                <button
+                                    type="submit"
+                                    className="botao-salvar-perfil"
+                                    disabled={salvandoDados}
+                                >
+                                    {textoBotaoSalvar}
+                                </button>
+                            </form>
+
+                            {/* bloco de conformidade com a LGPD e limpeza de cache em computadores compartilhados */}
+                            <div className="cartao-perfil">
+                                <h2 className="titulo-cartao-perfil">Privacidade e Proteção de Dados (LGPD)</h2>
+                                <p className="subtitulo-cartao-perfil">
+                                    Tratamento de dados sensíveis de saúde conforme a Lei nº 13.709/2018 (Art. 11, II, &quot;f&quot; — tutela da saúde).
+                                </p>
+
+                                <div className="caixa-info-lgpd">
+                                    <p>
+                                        <strong>Sigilo e isolamento:</strong> Os exames enviados ficam vinculados exclusivamente à conta do profissional responsável, protegidos por autenticação e criptografia em trânsito.
+                                    </p>
+                                    <p>
+                                        <strong>Uso em computadores de plantão:</strong> Caso esteja utilizando um computador compartilhado na unidade de saúde, você pode remover os rascunhos e preferências salvos neste navegador abaixo.
+                                    </p>
+                                </div>
+
+                                <div className="acoes-lgpd-config">
+                                    <button
+                                        type="button"
+                                        className="botao-limpar-local"
+                                        onClick={limparDadosLocaisDoNavegador}
+                                    >
+                                        Limpar dados locais deste navegador
+                                    </button>
+
+                                    <Link to="/ajuda" className="link-termos-config">
+                                        Ver Termos de Uso, Compromisso e LGPD →
+                                    </Link>
+                                </div>
                             </div>
+                        </div>
 
-                            <div className="campo-perfil">
-                                <label htmlFor="perfil-observacao">Observação padrão para novos laudos (opcional)</label>
-                                <textarea
-                                    id="perfil-observacao"
-                                    rows={3}
-                                    value={observacaoPadrao}
-                                    maxLength={1000}
-                                    onChange={function (evento) { setObservacaoPadrao(evento.target.value); }}
-                                    placeholder="Se quiser que um texto padrão já venha escrito nas observações do PDF, digite aqui."
-                                />
-                            </div>
-
-                            <button
-                                type="submit"
-                                className="botao-salvar-perfil"
-                                disabled={salvandoDados}
-                            >
-                                {textoBotaoSalvar}
-                            </button>
-                        </form>
-
-                        {/* coluna da direita: conta e seguranca */}
+                        {/* coluna da direita: conta e seguranca de senha */}
                         <div className="coluna-lateral-perfil">
                             <div className="cartao-perfil">
-                                <h2 className="titulo-cartao-perfil">Dados de Acesso</h2>
+                                <h2 className="titulo-cartao-perfil">Conta Conectada</h2>
                                 <div className="campo-perfil">
-                                    <label htmlFor="perfil-email">E-mail cadastrado</label>
+                                    <label htmlFor="perfil-email">E-mail de acesso</label>
                                     <input
                                         id="perfil-email"
                                         type="email"
@@ -420,7 +513,7 @@ export default function Perfil() {
                             </div>
 
                             <form className="cartao-perfil" onSubmit={atualizarSenhaDaConta}>
-                                <h2 className="titulo-cartao-perfil">Alterar Senha</h2>
+                                <h2 className="titulo-cartao-perfil">Segurança e Alteração de Senha</h2>
                                 <p className="subtitulo-cartao-perfil">
                                     Confirme sua senha atual para definir uma nova senha de acesso.
                                 </p>

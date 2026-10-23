@@ -1,4 +1,4 @@
-/* estrutura e cartoes da tela de perfil */
+/* estrutura e cartoes da tela de configuracoes */
 .grade-perfil {
     display: grid;
     grid-template-columns: 1.5fr 1fr;
@@ -27,7 +27,7 @@
     font-weight: 600;
     color: #1f2937;
     margin: 0;
-
+    border-left: 4px solid #2f6fe0;
     padding-left: 10px;
 }
 
@@ -37,7 +37,7 @@
     margin: -4px 0 4px;
 }
 
-/* campos de texto e selects do perfil */
+/* campos de texto e selects */
 .linha-dupla-perfil {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -118,6 +118,61 @@
 .botao-secundario-perfil:hover:not(:disabled) {
     background: #2f6fe0;
     color: #fff;
+}
+
+/* bloco de informacoes LGPD na tela de configuracoes */
+.caixa-info-lgpd {
+    background: #f0f6ff;
+    border: 1px solid #cfe0fc;
+    border-radius: 8px;
+    padding: 14px 16px;
+    font-size: 13px;
+    color: #334155;
+    line-height: 1.5;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.caixa-info-lgpd p {
+    margin: 0;
+}
+
+.acoes-lgpd-config {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 4px;
+}
+
+.botao-limpar-local {
+    background: #fff;
+    color: #dc2626;
+    border: 1px solid #fca5a5;
+    border-radius: 8px;
+    padding: 9px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.botao-limpar-local:hover {
+    background: #fee2e2;
+    border-color: #f87171;
+}
+
+.link-termos-config {
+    color: #2f6fe0;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.link-termos-config:hover {
+    text-decoration: underline;
 }
 
 .alerta-perfil-sucesso {
