@@ -1,0 +1,107 @@
+.topo-ajuda {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin: 18px 0;
+}
+
+.subtitulo-ajuda {
+    color: #6b7280;
+    font-size: 14px;
+    margin: 0;
+}
+
+.busca-ajuda {
+    width: 280px;
+    max-width: 100%;
+    padding: 9px 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    background: #ffffff;
+    font-size: 13px;
+    color: #374151;
+    outline: none;
+}
+
+.busca-ajuda:focus {
+    border-color: #2f6fe0;
+}
+
+/* cartao unico com a lista limpa de perguntas */
+.cartao-lista-ajuda {
+    background: #ffffff;
+    border-radius: 8px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+    overflow: hidden;
+}
+
+.linha-ajuda {
+    border-bottom: 1px solid #eef1f6;
+}
+
+.linha-ajuda:last-child {
+    border-bottom: none;
+}
+
+.botao-pergunta-ajuda {
+    width: 100%;
+    background: transparent;
+    border: none;
+    padding: 18px 22px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    cursor: pointer;
+    text-align: left;
+    font-size: 15px;
+    font-weight: 500;
+    color: #1f2937;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.botao-pergunta-ajuda:hover {
+    background: #f8fafc;
+    color: #2f6fe0;
+}
+
+.linha-ajuda-aberta .botao-pergunta-ajuda {
+    color: #2f6fe0;
+    font-weight: 600;
+    background: #f8fafc;
+}
+
+.seta-ajuda {
+    font-size: 16px;
+    color: #9ca3af;
+    transition: transform 0.2s ease, color 0.2s ease;
+    flex-shrink: 0;
+}
+
+.seta-ajuda-aberta {
+    transform: rotate(180deg);
+    color: #2f6fe0;
+}
+
+/* aba que abre suavemente embaixo da linha clicada */
+.aba-resposta-ajuda {
+    padding: 4px 22px 20px 22px;
+    background: #f8fafc;
+}
+
+.aba-resposta-ajuda p {
+    margin: 0;
+    font-size: 14px;
+    color: #4b5563;
+    line-height: 1.65;
+}
+
+.ajuda-sem-resultado {
+    padding: 24px;
+    text-align: center;
+    color: #6b7280;
+    font-size: 14px;
+    margin: 0;
+}

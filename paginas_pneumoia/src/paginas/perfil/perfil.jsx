@@ -1,7 +1,7 @@
 import { comPrazo } from '../../lib/feedback';
 import BarraLateral from '../../componentes/BarraLateral';
 import React, { useState, useEffect, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import {
     lerPreferenciasLocais,
@@ -464,37 +464,6 @@ export default function Configuracoes() {
                                     {textoBotaoSalvar}
                                 </button>
                             </form>
-
-                            {/* bloco de conformidade com a LGPD e limpeza de cache em computadores compartilhados */}
-                            <div className="cartao-perfil">
-                                <h2 className="titulo-cartao-perfil">Privacidade e Proteção de Dados (LGPD)</h2>
-                                <p className="subtitulo-cartao-perfil">
-                                    Tratamento de dados sensíveis de saúde conforme a Lei nº 13.709/2018 (Art. 11, II, &quot;f&quot; — tutela da saúde).
-                                </p>
-
-                                <div className="caixa-info-lgpd">
-                                    <p>
-                                        <strong>Sigilo e isolamento:</strong> Os exames enviados ficam vinculados exclusivamente à conta do profissional responsável, protegidos por autenticação e criptografia em trânsito.
-                                    </p>
-                                    <p>
-                                        <strong>Uso em computadores de plantão:</strong> Caso esteja utilizando um computador compartilhado na unidade de saúde, você pode remover os rascunhos e preferências salvos neste navegador abaixo.
-                                    </p>
-                                </div>
-
-                                <div className="acoes-lgpd-config">
-                                    <button
-                                        type="button"
-                                        className="botao-limpar-local"
-                                        onClick={limparDadosLocaisDoNavegador}
-                                    >
-                                        Limpar dados locais deste navegador
-                                    </button>
-
-                                    <Link to="/ajuda" className="link-termos-config">
-                                        Ver Termos de Uso, Compromisso e LGPD →
-                                    </Link>
-                                </div>
-                            </div>
                         </div>
 
                         {/* coluna da direita: conta e seguranca de senha */}
@@ -510,6 +479,13 @@ export default function Configuracoes() {
                                         disabled
                                     />
                                 </div>
+                                <button
+                                    type="button"
+                                    className="botao-limpar-local"
+                                    onClick={limparDadosLocaisDoNavegador}
+                                >
+                                    Limpar dados locais deste navegador
+                                </button>
                             </div>
 
                             <form className="cartao-perfil" onSubmit={atualizarSenhaDaConta}>

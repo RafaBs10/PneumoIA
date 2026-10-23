@@ -7,6 +7,7 @@ import NovoExame from './paginas/novo-exame/novo_exame.jsx';
 import Resultado from './paginas/resultado/resultado.jsx';
 import Historico from './paginas/historico/historico.jsx';
 import Configuracoes from './paginas/perfil/perfil.jsx';
+import CentralDeAjuda from './paginas/ajuda/ajuda.jsx';
 
 // Importando nossos componentes de segurança
 import { RotaProtegida } from './componentes/RotaProtegida.jsx';
@@ -26,6 +27,7 @@ export default function App() {
       <Route path="/resultado" element={<RotaProtegida><Resultado /></RotaProtegida>} />
       <Route path="/historico" element={<RotaProtegida><Historico /></RotaProtegida>} />
       <Route path="/configuracoes" element={<RotaProtegida><Configuracoes /></RotaProtegida>} />
+      <Route path="/ajuda" element={<RotaProtegida><CentralDeAjuda /></RotaProtegida>} />
       <Route path="/perfil" element={<Navigate to="/configuracoes" replace />} />
 
       {/* Rota Coringa (404 - Not Found) - Previne a Tela Branca */}
